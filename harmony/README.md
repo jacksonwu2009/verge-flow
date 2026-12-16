@@ -1,5 +1,9 @@
 # Verge Flow · HarmonyOS 原生版
 
+**简体中文** · [English](README.en.md)
+
+[返回项目首页](../README.md)
+
 **1.0.0-beta.11 · 构建 111 · ARM64 手机和平板 · GPL-3.0-only**
 
 这份工程使用 ArkTS、ArkUI 和 HarmonyOS Stage 模型。编译目标是 HarmonyOS 7.0 API 26，最低版本声明为 HarmonyOS 5.0 API 12。本次运行验证使用了 7.0.0.107 手机模拟器。API 12 至 25、平板和实体手机还没有逐一验证。
@@ -67,6 +71,8 @@
 敏感索引和配置正文采用 AES-256-GCM 保存，随机密钥放在系统 Asset Store，未启用密钥同步。核心的规则库、远程规则和节点集可能缓存到私有目录。操作记录不保存订阅全文。应用没有开放局域网管理接口。卸载前请单独备份可重新导入的原始配置。
 
 ## 从命令行构建
+
+[Go 工具链说明](toolchain/README.zh-CN.md)
 
 已验证 macOS ARM64、DevEco Studio 自带 SDK API 26、Hvigor 6.26.8 和 Python 3。若 IDE 不在默认路径，设置 `DEVECO_STUDIO_HOME` 指向 DevEco-Studio.app 的 Contents 目录。以下命令在本工程目录执行。
 

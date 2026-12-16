@@ -1,6 +1,12 @@
 # Verge Flow
 
-Android、iOS 与 HarmonyOS 客户端 · 45 种界面语言 · 1.0.0 beta 11 · 构建 111 · GPL-3.0-only
+**简体中文** · [English](README.en.md)
+
+Android、iOS 与 HarmonyOS 客户端 · 45 种界面语言 · 1.0.0-beta.11 · 构建 111 · GPL-3.0-only
+
+[下载 Android APK](https://github.com/jacksonwu2009/verge-flow/releases/download/v1.0.0-beta.11/VergeFlow-Android-arm64.apk) · [版本说明与 SHA-256 校验值](https://github.com/jacksonwu2009/verge-flow/releases/tag/v1.0.0-beta.11) · [第一次使用](#第一次使用)
+
+此版本提供已签名的 ARM64 安装包，适用于 Android 10 及以上。iOS 和 HarmonyOS 提供源码及构建说明。
 
 本工程面向手机和平板，采用与 Clash Verge Rev 相同的 Mihomo 内核，并复用指定上游提交的 Rust 订阅模块。Android 使用 Kotlin、Jetpack Compose 与系统 VpnService，iOS 使用 SwiftUI、Network Extension 和独立 Packet Tunnel 扩展。Verge Flow 是独立的非官方项目，自带界面、应用标识和图标。项目不提供代理服务或账号。
 
@@ -52,7 +58,7 @@ iOS 从相册扫码时直接读取系统选图器交付的图片，在设备上�
 
 切换会中断旧连接，下载或通话可能受影响。连接状态以首页和系统 VPN 状态为准。加载较慢时，进度显示在目标卡片内，列表保留原来的滚动位置。配置文件无法读取或解析时，原连接继续工作。Android 在新隧道启动失败且原配置版本仍可用时，会尝试恢复原连接。主动断开或撤销授权会停止这次切换。
 
-Android 用户在两份 ARM64 安装包中选择一份即可。同包名、同签名，正常覆盖安装会保留本地配置。先断开 VPN，再覆盖安装。不要卸载旧版或清除应用数据。若有重要配置，请另存原件。
+GitHub Release 提供标准 ARM64 安装包，直读版可按下方说明自行构建。包名相同且签名兼容时，正常覆盖安装会保留本地配置。先断开 VPN，再覆盖安装。不要卸载旧版或清除应用数据。若有重要配置，请另存原件。
 
 | 安装包 | 适用情况 |
 |---|---|

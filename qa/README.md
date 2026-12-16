@@ -1,10 +1,14 @@
 # 本地验收
 
+**简体中文** · [English](README.en.md)
+
+[返回项目首页](../README.md)
+
 本目录只用于测试。不要把测试配置用于日常联网，最后一条规则会拒绝其他流量。服务器均绑定 Mac 或开发机的 `127.0.0.1`，回环节点只生成固定的测试响应，不向外部转发。测试 APK 的包名为 `app.vergeflow.check`。示例密码与临时自签名证书仅用于本机测试，不是任何真实服务的凭据。以下命令都从工程根目录运行。
 
 ## 不依赖设备的测试
 
-在 Apple 芯片 Mac 上安装 Xcode 命令行工具、Go 和 Rust 后执行。
+在 Apple 芯片 Mac 上安装 Xcode 命令行工具、Go 和 Rust。运行 Android 测试还需准备 [Android 构建环境](../README.md#构建-android)。
 
 ```sh
 python3 qa/verify-rules.py
@@ -60,7 +64,7 @@ adb logcat -d -s FlowProbe:I
 
 ## iOS
 
-在 Xcode 中创建一个空白的 iPhone 模拟器。用 `xcrun simctl list devices available` 取得该模拟器的 UDID，确保配置为空。在启动回环服务之后执行以下命令。
+在 Xcode 中创建一个空白的 iPhone 模拟器。用 `xcrun simctl list devices available` 取得该模拟器的 UDID，确保配置为空。先[构建模拟器原生库](../README.md#从命令行构建-apple-版本)，再启动回环服务并执行以下命令。
 
 ```sh
 export FLOW_SIMULATOR_ID="替换为测试模拟器的 UDID"
@@ -179,7 +183,7 @@ xcrun simctl ui "$FLOW_SIMULATOR_ID" appearance light
 
 在独立 iPhone 模拟器上启动应用并用 simctl privacy 为测试应用授予 photos-add。按顺序运行 FlowUITests 的 testQRSave 和 testSubscriptionQR。后者依赖前一个测试保存的本地订阅码作为最新照片。再单独使用 simctl addmedia 导入 android-qr.png，运行 testQRAndroidImage 核对完整地址并返回。测试只确认 iOS 回环地址。模拟器没有真实摄像头。
 
-HarmonyOS 先按 harmony/README.md 运行回环服务与端口映射。使用 harmony.png 测试相册导入、再次扫描及保存，拒绝相机权限后重新检查相册入口。使用支持直接加载 TypeScript 的 Node.js 26、JDK 及 Android 编译依赖中的 ZXing core 3.5.4 进行独立解码验证。
+HarmonyOS 先按[鸿蒙测试说明](../harmony/README.md#复现测试)启动回环服务并设置端口映射。使用 harmony.png 测试相册导入、再次扫描及保存，拒绝相机权限后重新检查相册入口。使用支持直接加载 TypeScript 的 Node.js 26、JDK 及 Android 编译依赖中的 ZXing core 3.5.4 进行独立解码验证。
 
     ZXING_CORE=/path/to/core-3.5.4.jar bash harmony/qa/qr/check.sh
 
