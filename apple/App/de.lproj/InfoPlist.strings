@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Für die Verbindung zu den von dir hinzugefügten Abos und Proxyservern im lokalen Netzwerk.";
+"NSCameraUsageDescription" = "Die Kamera wird zum Scannen der Abo-QR-Codes verwendet.";
+"NSPhotoLibraryAddUsageDescription" = "Tippe auf „Bild sichern“, um den QR-Code des Abos in „Fotos“ zu sichern.";

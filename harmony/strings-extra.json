@@ -1,0 +1,182 @@
+{
+  "ar": {
+    "bundle_hint": "اكتب اسم حزمة تطبيق واحد في كل سطر، بحد أقصى {0}.",
+    "auto_foreground": "تحديث الاشتراكات المستحقة أثناء فتح التطبيق، باستثناء الملف المتصل."
+  },
+  "bn": {
+    "bundle_hint": "প্রতি লাইনে একটি অ্যাপের বান্ডল নাম লিখুন। সর্বোচ্চ {0}টি।",
+    "auto_foreground": "অ্যাপ খোলা থাকলে সময়মতো সাবস্ক্রিপশন আপডেট করুন। সংযুক্ত প্রোফাইল বাদ দিন।"
+  },
+  "ca": {
+    "bundle_hint": "Escriu un nom de paquet d’aplicació per línia. Màxim {0}.",
+    "auto_foreground": "Actualitza les subscripcions pendents amb l’app oberta, excepte el perfil connectat."
+  },
+  "hr": {
+    "bundle_hint": "Unesite naziv paketa aplikacije u svaki redak. Najviše {0}.",
+    "auto_foreground": "Ažuriraj pretplate prema rasporedu dok je aplikacija otvorena. Preskoči povezani profil."
+  },
+  "cs": {
+    "bundle_hint": "Zadejte jeden název balíčku aplikace na řádek. Nejvýše {0}.",
+    "auto_foreground": "Při otevřené aplikaci aktualizovat odběry podle plánu. Připojený profil přeskočit."
+  },
+  "da": {
+    "bundle_hint": "Skriv ét app-pakkenavn pr. linje. Højst {0}.",
+    "auto_foreground": "Opdater abonnementer efter planen, mens appen er åben. Spring den tilsluttede profil over."
+  },
+  "nl": {
+    "bundle_hint": "Voer één pakketnaam per regel in. Maximaal {0}.",
+    "auto_foreground": "Werk abonnementen volgens schema bij als de app open is. Sla het verbonden profiel over."
+  },
+  "en": {
+    "bundle_hint": "Enter one app bundle name per line, up to {0}.",
+    "auto_foreground": "Refresh subscriptions when due while the app is open. Skip the connected profile."
+  },
+  "fi": {
+    "bundle_hint": "Anna yksi sovelluksen pakettinimi riville, enintään {0}.",
+    "auto_foreground": "Päivitä tilaukset aikataulun mukaan sovelluksen ollessa auki. Ohita yhdistetty profiili."
+  },
+  "fr": {
+    "bundle_hint": "Saisissez un nom de paquet d’application par ligne, jusqu’à {0}.",
+    "auto_foreground": "Actualiser les abonnements à échéance quand l’application est ouverte, sauf le profil connecté."
+  },
+  "de": {
+    "bundle_hint": "Pro Zeile einen App-Paketnamen eingeben, maximal {0}.",
+    "auto_foreground": "Fällige Abos bei geöffneter App aktualisieren. Das verbundene Profil auslassen."
+  },
+  "el": {
+    "bundle_hint": "Εισαγάγετε ένα όνομα πακέτου εφαρμογής ανά γραμμή, έως {0}.",
+    "auto_foreground": "Ενημέρωση συνδρομών στον προγραμματισμένο χρόνο με ανοιχτή την εφαρμογή, εκτός από το συνδεδεμένο προφίλ."
+  },
+  "gu": {
+    "bundle_hint": "દરેક લાઇનમાં એક ઍપનું બંડલ નામ દાખલ કરો. મહત્તમ {0}.",
+    "auto_foreground": "ઍપ ખુલ્લી હોય ત્યારે સમયસર સબ્સ્ક્રિપ્શન અપડેટ કરો. જોડાયેલી પ્રોફાઇલ છોડો."
+  },
+  "he": {
+    "bundle_hint": "יש להזין שם חבילת יישום אחד בכל שורה, עד {0}.",
+    "auto_foreground": "עדכון המינויים במועד כאשר היישום פתוח, למעט הפרופיל המחובר."
+  },
+  "hi": {
+    "bundle_hint": "हर पंक्ति में एक ऐप का बंडल नाम डालें। अधिकतम {0}।",
+    "auto_foreground": "ऐप खुला होने पर समय आने पर सदस्यताएँ अपडेट करें। कनेक्ट की गई प्रोफ़ाइल छोड़ें।"
+  },
+  "hu": {
+    "bundle_hint": "Soronként egy alkalmazáscsomagnevet adjon meg, legfeljebb {0} nevet.",
+    "auto_foreground": "Az esedékes előfizetések frissítése, amíg az app nyitva van. A csatlakoztatott profil kimarad."
+  },
+  "id": {
+    "bundle_hint": "Masukkan satu nama paket aplikasi per baris, maksimal {0}.",
+    "auto_foreground": "Perbarui langganan sesuai jadwal saat aplikasi terbuka. Lewati profil yang terhubung."
+  },
+  "ga": {
+    "bundle_hint": "Cuir ainm pacáiste aipe amháin ar gach líne, suas le {0}.",
+    "auto_foreground": "Nuashonraigh na síntiúis in am agus an aip oscailte. Scipeáil an phróifíl nasctha."
+  },
+  "it": {
+    "bundle_hint": "Inserisci un nome di pacchetto per riga, fino a {0}.",
+    "auto_foreground": "Aggiorna gli abbonamenti alla scadenza con l’app aperta, tranne il profilo connesso."
+  },
+  "ja": {
+    "bundle_hint": "アプリのバンドル名を1行に1つ、最大{0}件まで入力します。",
+    "auto_foreground": "アプリを開いている間、更新時期が来たサブスクリプションを更新します。接続中のプロファイルは除きます。"
+  },
+  "kn": {
+    "bundle_hint": "ಪ್ರತಿ ಸಾಲಿಗೆ ಒಂದು ಆ್ಯಪ್‌ನ ಬಂಡಲ್ ಹೆಸರನ್ನು ನಮೂದಿಸಿ. ಗರಿಷ್ಠ {0}.",
+    "auto_foreground": "ಆ್ಯಪ್ ತೆರೆದಿರುವಾಗ ನಿಗದಿತ ಸಮಯಕ್ಕೆ ಚಂದಾದಾರಿಕೆಗಳನ್ನು ನವೀಕರಿಸಿ. ಸಂಪರ್ಕಿತ ಪ್ರೊಫೈಲ್ ಅನ್ನು ಬಿಟ್ಟುಬಿಡಿ."
+  },
+  "ko": {
+    "bundle_hint": "한 줄에 앱 번들 이름을 하나씩, 최대 {0}개까지 입력하세요.",
+    "auto_foreground": "앱이 열려 있을 때 갱신 시점이 된 구독을 업데이트합니다. 연결된 프로필은 제외합니다."
+  },
+  "ms": {
+    "bundle_hint": "Masukkan satu nama pakej aplikasi setiap baris, maksimum {0}.",
+    "auto_foreground": "Kemas kini langganan mengikut jadual semasa aplikasi dibuka. Langkau profil yang disambungkan."
+  },
+  "ml": {
+    "bundle_hint": "ഓരോ വരിയിലും ഒരു ആപ്പിന്റെ ബണ്ടിൽ പേര് നൽകുക. പരമാവധി {0}.",
+    "auto_foreground": "ആപ്പ് തുറന്നിരിക്കുമ്പോൾ സമയമായ സബ്‌സ്‌ക്രിപ്‌ഷനുകൾ പുതുക്കുക. ബന്ധിപ്പിച്ച പ്രൊഫൈൽ ഒഴിവാക്കുക."
+  },
+  "mr": {
+    "bundle_hint": "प्रत्येक ओळीत एका अ‍ॅपचे बंडल नाव लिहा. जास्तीत जास्त {0}.",
+    "auto_foreground": "अ‍ॅप उघडे असताना वेळेनुसार सदस्यत्वे अपडेट करा. जोडलेली प्रोफाइल वगळा."
+  },
+  "nb": {
+    "bundle_hint": "Skriv ett app-pakkenavn per linje, opptil {0}.",
+    "auto_foreground": "Oppdater abonnementer etter planen når appen er åpen. Hopp over den tilkoblede profilen."
+  },
+  "fa": {
+    "bundle_hint": "نام بستهٔ هر برنامه را در یک سطر وارد کنید. حداکثر {0} مورد.",
+    "auto_foreground": "هنگامی که برنامه باز است، اشتراک‌ها را در زمان مقرر به‌روز کنید. نمایهٔ متصل را نادیده بگیرید."
+  },
+  "pl": {
+    "bundle_hint": "Wpisz jedną nazwę pakietu aplikacji w każdej linii. Maksymalnie {0}.",
+    "auto_foreground": "Aktualizuj subskrypcje zgodnie z harmonogramem przy otwartej aplikacji. Pomiń połączony profil."
+  },
+  "pt": {
+    "bundle_hint": "Insira um nome de pacote de aplicativo por linha, até {0}.",
+    "auto_foreground": "Atualize as assinaturas no horário previsto com o aplicativo aberto, exceto o perfil conectado."
+  },
+  "pa": {
+    "bundle_hint": "ਹਰ ਲਾਈਨ ਵਿੱਚ ਇੱਕ ਐਪ ਦਾ ਬੰਡਲ ਨਾਮ ਲਿਖੋ। ਵੱਧ ਤੋਂ ਵੱਧ {0}।",
+    "auto_foreground": "ਐਪ ਖੁੱਲ੍ਹੀ ਹੋਣ 'ਤੇ ਸਮੇਂ ਸਿਰ ਗਾਹਕੀਆਂ ਅੱਪਡੇਟ ਕਰੋ। ਕਨੈਕਟ ਕੀਤੀ ਪ੍ਰੋਫਾਈਲ ਛੱਡੋ।"
+  },
+  "ro": {
+    "bundle_hint": "Introdu câte un nume de pachet de aplicație pe rând, maximum {0}.",
+    "auto_foreground": "Actualizează abonamentele la termen cât timp aplicația este deschisă. Omite profilul conectat."
+  },
+  "ru": {
+    "bundle_hint": "Укажите по одному имени пакета приложения в строке, не больше {0}.",
+    "auto_foreground": "Обновлять подписки по расписанию, пока приложение открыто. Пропускать подключённый профиль."
+  },
+  "zh-Hans": {
+    "bundle_hint": "每行输入一个应用包名，最多 {0} 个。",
+    "auto_foreground": "应用在前台时按计划刷新订阅，跳过连接中的配置。"
+  },
+  "sk": {
+    "bundle_hint": "Zadajte jeden názov balíka aplikácie na riadok, najviac {0}.",
+    "auto_foreground": "Aktualizovať odbery podľa plánu pri otvorenej aplikácii. Vynechať pripojený profil."
+  },
+  "es": {
+    "bundle_hint": "Escribe un nombre de paquete de aplicación por línea, hasta {0}.",
+    "auto_foreground": "Actualizar las suscripciones cuando corresponda con la aplicación abierta, salvo el perfil conectado."
+  },
+  "sv": {
+    "bundle_hint": "Ange ett paketnamn per rad, högst {0}.",
+    "auto_foreground": "Uppdatera prenumerationer enligt schemat när appen är öppen. Hoppa över den anslutna profilen."
+  },
+  "fil": {
+    "bundle_hint": "Maglagay ng isang pangalan ng package ng app bawat linya, hanggang {0}.",
+    "auto_foreground": "I-update ang mga subscription ayon sa iskedyul habang bukas ang app. Laktawan ang nakakonektang profile."
+  },
+  "ta": {
+    "bundle_hint": "ஒரு வரிக்கு ஒரு செயலியின் தொகுப்புப் பெயரை உள்ளிடவும். அதிகபட்சம் {0}.",
+    "auto_foreground": "செயலி திறந்திருக்கும்போது உரிய நேரத்தில் சந்தாக்களைப் புதுப்பிக்கவும். இணைக்கப்பட்ட சுயவிவரத்தைத் தவிர்க்கவும்."
+  },
+  "te": {
+    "bundle_hint": "ఒక్కో పంక్తికి ఒక యాప్ బండిల్ పేరు నమోదు చేయండి. గరిష్ఠంగా {0}.",
+    "auto_foreground": "యాప్ తెరిచి ఉన్నప్పుడు షెడ్యూల్ ప్రకారం సభ్యత్వాలను అప్‌డేట్ చేయండి. కనెక్ట్ చేసిన ప్రొఫైల్‌ను దాటవేయండి."
+  },
+  "th": {
+    "bundle_hint": "กรอกชื่อแพ็กเกจแอปบรรทัดละหนึ่งชื่อ สูงสุด {0} ชื่อ",
+    "auto_foreground": "อัปเดตการสมัครรับข้อมูลตามกำหนดเมื่อเปิดแอป ยกเว้นโปรไฟล์ที่เชื่อมต่ออยู่"
+  },
+  "zh-Hant": {
+    "bundle_hint": "每行輸入一個應用程式套件名稱，最多 {0} 個。",
+    "auto_foreground": "應用程式開啟時，依排程自動更新訂閱，略過連線中的設定檔。"
+  },
+  "tr": {
+    "bundle_hint": "Her satıra bir uygulama paketi adı girin. En fazla {0}.",
+    "auto_foreground": "Uygulama açıkken zamanı gelen abonelikleri güncelle. Bağlı profili atla."
+  },
+  "uk": {
+    "bundle_hint": "Укажіть по одній назві пакета застосунку в рядку, не більше {0}.",
+    "auto_foreground": "Оновлювати підписки за розкладом, поки застосунок відкритий. Пропускати підключений профіль."
+  },
+  "ur": {
+    "bundle_hint": "ہر سطر میں ایک ایپ کا بنڈل نام لکھیں۔ زیادہ سے زیادہ {0}۔",
+    "auto_foreground": "ایپ کھلی ہونے پر مقررہ وقت پر سبسکرپشنز اپ ڈیٹ کریں۔ منسلک پروفائل چھوڑ دیں۔"
+  },
+  "vi": {
+    "bundle_hint": "Nhập một tên gói ứng dụng trên mỗi dòng, tối đa {0}.",
+    "auto_foreground": "Cập nhật gói đăng ký đến hạn khi ứng dụng đang mở. Bỏ qua cấu hình đang kết nối."
+  }
+}

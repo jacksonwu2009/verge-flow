@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "追加したローカルネットワーク上のサブスクリプションやプロキシサーバーに接続します。";
+"NSCameraUsageDescription" = "カメラでQRコードを読み取り、購読を追加します。";
+"NSPhotoLibraryAddUsageDescription" = "「画像を保存」をタップすると購読用のQRコードを写真に保存します。";

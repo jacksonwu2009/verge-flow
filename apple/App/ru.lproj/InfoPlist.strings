@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Доступ нужен для подключения к добавленным подпискам и прокси-серверам в локальной сети.";
+"NSCameraUsageDescription" = "Камера нужна для сканирования QR-кодов подписок.";
+"NSPhotoLibraryAddUsageDescription" = "По нажатию «Сохранить фото» QR-код подписки сохраняется в «Фото».";

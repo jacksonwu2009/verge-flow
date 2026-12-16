@@ -1,0 +1,80 @@
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+// Optional direct loading saves installed space. Default favors smaller downloads.
+def directLoad = providers.gradleProperty("flowDirectLoad").map { it.toBoolean() }.getOrElse(false)
+
+android {
+    namespace 'app.vergeflow.mobile'
+    compileSdk = 37
+    defaultConfig {
+        applicationId = 'app.vergeflow.mobile'
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 111
+        versionName = '1.0.0-beta.11'
+        ndk { abiFilters 'arm64-v8a' }
+        vectorDrawables.useSupportLibrary = true
+    }
+    ndkVersion = '27.1.12297006'
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            debuggable = false
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDir(rootProject.file("resources"))
+    sourceSets.main.assets.srcDir(rootProject.file("locales"))
+    sourceSets.test.resources.srcDir(rootProject.file("locales"))
+    androidResources { noCompress += "lzma" }
+    packaging {
+        // Compressed builds for direct APK distribution. Let the installer
+        // extract and verify native libraries, never unpack executable code ourselves.
+        jniLibs.useLegacyPackaging = !directLoad
+        dex.useLegacyPackaging = !directLoad
+        resources.excludes += ['META-INF/AL2.0','META-INF/LGPL2.1','META-INF/INDEX.LIST']
+    }
+}
+
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2025.12.01')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-text'
+    implementation 'androidx.activity:activity-compose:1.11.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.4'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation "com.google.zxing:core:3.5.4"
+    implementation "androidx.camera:camera-camera2:1.6.0"
+    implementation "androidx.camera:camera-lifecycle:1.6.0"
+    implementation "androidx.camera:camera-view:1.6.0"
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250107'
+}
+
+def flowNative = tasks.register('flowNative', Exec) {
+    workingDir rootProject.projectDir
+    inputs.files(rootProject.file('native-build.sh'),
+                 rootProject.fileTree('native') { exclude 'vendor/**' },
+                 rootProject.fileTree('verge') { exclude 'target/**', 'vendor/**' })
+    inputs.files(rootProject.file('native/vendor/modules.txt'), rootProject.fileTree('patches'),
+        rootProject.file('native/vendor/github.com/metacubex/mihomo/log/log.go'),
+        rootProject.file('native/vendor/github.com/metacubex/mihomo/dns/system.go'),
+        rootProject.file('native/vendor/github.com/metacubex/mihomo/adapter/outboundgroup/selector.go'))
+    outputs.file(project.file('src/main/jniLibs/arm64-v8a/libvergeflow.so'))
+    commandLine 'bash', 'native-build.sh'
+}
+tasks.named('preBuild').configure { dependsOn flowNative }

@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Kapcsolódás az Ön által hozzáadott helyi előfizetésekhez és proxykiszolgálókhoz.";
+"NSCameraUsageDescription" = "A kamera az előfizetési QR-kódok beolvasására szolgál.";
+"NSPhotoLibraryAddUsageDescription" = "A Kép mentése gombra koppintva az előfizetés QR-kódja a Fotók közé kerül.";

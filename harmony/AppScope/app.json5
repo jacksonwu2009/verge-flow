@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "app.vergeflow.mobile",
+    "vendor": "Verge Flow",
+    "versionCode": 111,
+    "versionName": "1.0.0-beta.11",
+    "icon": "$media:flow",
+    "label": "$string:app_name"
+  }
+}

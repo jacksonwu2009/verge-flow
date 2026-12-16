@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Σύνδεση με τοπικές συνδρομές και διακομιστές proxy που προσθέτετε.";
+"NSCameraUsageDescription" = "Η κάμερα χρησιμοποιείται για σάρωση κωδικών QR συνδρομής.";
+"NSPhotoLibraryAddUsageDescription" = "Ο κωδικός QR αποθηκεύεται στις Φωτογραφίες όταν πατάτε «Αποθήκευση εικόνας».";

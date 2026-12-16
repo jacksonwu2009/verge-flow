@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "तुम्ही जोडलेल्या स्थानिक सदस्यत्व सेवा आणि प्रॉक्सी सर्व्हरशी कनेक्ट करा.";
+"NSCameraUsageDescription" = "सदस्यतेचे QR कोड स्कॅन करण्यासाठी कॅमेरा वापरला जातो.";
+"NSPhotoLibraryAddUsageDescription" = "प्रतिमा सेव्ह करा वर टॅप केल्यावर सदस्यतेचा QR कोड फोटोंमध्ये सेव्ह होईल.";

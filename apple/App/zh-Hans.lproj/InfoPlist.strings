@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "读取你主动导入的局域网订阅，或连接你配置的局域网代理节点。";
+"NSCameraUsageDescription" = "使用相机扫描二维码添加订阅。";
+"NSPhotoLibraryAddUsageDescription" = "点击「保存图片」时，将订阅二维码保存到相册。";

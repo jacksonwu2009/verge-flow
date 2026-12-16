@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "추가한 로컬 네트워크 구독 및 프록시 서버에 연결합니다.";
+"NSCameraUsageDescription" = "카메라로 QR 코드를 스캔하여 구독을 추가합니다.";
+"NSPhotoLibraryAddUsageDescription" = "이미지 저장을 누르면 구독 QR 코드가 앨범에 저장됩니다.";

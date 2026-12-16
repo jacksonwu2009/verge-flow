@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Koble til lokale abonnementer og proxytjenere du legger til.";
+"NSCameraUsageDescription" = "Kameraet brukes til å skanne QR-koder for abonnementer.";
+"NSPhotoLibraryAddUsageDescription" = "QR-koden for abonnementet lagres i Bilder når du trykker på Lagre bilde.";

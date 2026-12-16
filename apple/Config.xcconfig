@@ -1,0 +1,21 @@
+// Change this identifier and select your signing team in Xcode before the first device install.
+FLOW_BUNDLE_ID = app.vergeflow.mobile
+FLOW_APP_GROUP = group.$(FLOW_BUNDLE_ID)
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+TARGETED_DEVICE_FAMILY = 1,2
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+ARCHS = arm64
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 111
+SWIFT_VERSION = 5.0
+SWIFT_OBJC_BRIDGING_HEADER = Shared/Flow.h
+LIBRARY_SEARCH_PATHS = $(inherited) "$(SRCROOT)/Native/$(PLATFORM_NAME)"
+OTHER_LDFLAGS = $(inherited) -lresolv -lc++ -lz -framework Security -framework CoreFoundation -framework Foundation -framework SystemConfiguration -framework NetworkExtension -framework Network
+CODE_SIGN_STYLE = Automatic
+ENABLE_BITCODE = NO
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+GENERATE_INFOPLIST_FILE = NO
+CLANG_ENABLE_MODULES = YES
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks

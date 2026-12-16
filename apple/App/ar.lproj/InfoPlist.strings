@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "للوصول إلى روابط الاشتراك وخوادم البروكسي التي تضيفها على شبكتك المحلية.";
+"NSCameraUsageDescription" = "استخدم الكاميرا لمسح رموز QR وإضافة الاشتراكات.";
+"NSPhotoLibraryAddUsageDescription" = "احفظ رمز QR للاشتراك في الصور عند الضغط على «حفظ الصورة».";

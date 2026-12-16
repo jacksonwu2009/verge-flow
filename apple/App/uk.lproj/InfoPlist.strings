@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Підключатися до доданих вами локальних підписок і проксі-серверів.";
+"NSCameraUsageDescription" = "Камера потрібна для сканування QR-кодів підписки.";
+"NSPhotoLibraryAddUsageDescription" = "Після натискання «Зберегти фото» QR-код підписки буде збережено у «Фото».";

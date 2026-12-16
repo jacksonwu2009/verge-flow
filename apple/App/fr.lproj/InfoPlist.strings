@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Permet de joindre les abonnements et les serveurs proxy que vous ajoutez sur le réseau local.";
+"NSCameraUsageDescription" = "La caméra sert à scanner les QR codes d’abonnement.";
+"NSPhotoLibraryAddUsageDescription" = "Le QR code est ajouté à vos photos lorsque vous touchez « Enregistrer l’image ».";

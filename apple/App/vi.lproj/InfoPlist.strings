@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Kết nối với các gói đăng ký và máy chủ proxy nội bộ mà bạn thêm.";
+"NSCameraUsageDescription" = "Camera được dùng để quét mã QR đăng ký.";
+"NSPhotoLibraryAddUsageDescription" = "Mã QR đăng ký sẽ được lưu vào Ảnh khi bạn chạm vào Lưu ảnh.";

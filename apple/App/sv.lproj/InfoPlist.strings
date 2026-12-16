@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Anslut till lokala prenumerationer och proxyservrar som du lägger till.";
+"NSCameraUsageDescription" = "Kameran används för att skanna QR-koder för prenumerationer.";
+"NSPhotoLibraryAddUsageDescription" = "Prenumerationens QR-kod sparas i Bilder när du trycker på Spara bild.";

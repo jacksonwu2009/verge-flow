@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Connect to local subscriptions and proxy servers you add.";
+"NSCameraUsageDescription" = "Use the camera to scan subscription QR codes.";
+"NSPhotoLibraryAddUsageDescription" = "Save the subscription QR code to your photos when you tap Save image.";

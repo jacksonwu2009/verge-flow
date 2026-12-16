@@ -1,0 +1,16 @@
+/.hvigor/
+/.idea/
+/build/
+/local.properties
+/oh_modules/
+/entry/oh_modules/
+/entry/build/
+/entry/libs/
+/entry/src/main/resources/rawfile/
+*.p7b
+*.p12
+*.cer
+*.csr
+*.keystore
+*.jks
+*.hap

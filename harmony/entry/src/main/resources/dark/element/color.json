@@ -1,0 +1,56 @@
+{
+  "color": [
+    {
+      "name": "canvas",
+      "value": "#101321"
+    },
+    {
+      "name": "paper",
+      "value": "#1C2132"
+    },
+    {
+      "name": "fg",
+      "value": "#EFF2FF"
+    },
+    {
+      "name": "muted",
+      "value": "#A3B1D0"
+    },
+    {
+      "name": "line",
+      "value": "#30374D"
+    },
+    {
+      "name": "tone",
+      "value": "#282F44"
+    },
+    {
+      "name": "accent",
+      "value": "#A2B1FF"
+    },
+    {
+      "name": "soft",
+      "value": "#2A3663"
+    },
+    {
+      "name": "mint",
+      "value": "#1D413F"
+    },
+    {
+      "name": "positive",
+      "value": "#67DEC4"
+    },
+    {
+      "name": "danger",
+      "value": "#FF91AB"
+    },
+    {
+      "name": "splash",
+      "value": "#101321"
+    },
+    {
+      "name": "nav",
+      "value": "#191E2E"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Sambung ke langganan dan pelayan proksi setempat yang anda tambah.";
+"NSCameraUsageDescription" = "Kamera digunakan untuk mengimbas kod QR langganan.";
+"NSPhotoLibraryAddUsageDescription" = "Kod QR langganan akan disimpan dalam Foto apabila anda mengetik Simpan imej.";

@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Consente di raggiungere gli abbonamenti e i server proxy che aggiungi sulla rete locale.";
+"NSCameraUsageDescription" = "La fotocamera serve per scansionare i codici QR degli abbonamenti.";
+"NSPhotoLibraryAddUsageDescription" = "Tocca «Salva immagine» per salvare in Foto il codice QR dell’abbonamento.";

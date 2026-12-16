@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Connecta’t a les subscripcions i als servidors intermediaris locals que afegeixis.";
+"NSCameraUsageDescription" = "La càmera permet escanejar codis QR de subscripció.";
+"NSPhotoLibraryAddUsageDescription" = "El QR de la subscripció es desa a Fotos quan toques «Desa la imatge».";

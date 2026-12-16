@@ -1,0 +1,15 @@
+[workspace]
+members = ["clash-verge-subscription", "flow-bridge"]
+resolver = "2"
+
+[workspace.dependencies]
+thiserror = "2.0.21"
+serde_yaml_ng = { version = "0.10.0" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+codegen-units = 4

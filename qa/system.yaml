@@ -1,0 +1,15 @@
+# Test the OS resolver only for localhost, with no hosts file or other working DNS.
+mode: rule
+proxies: []
+proxy-groups: []
+dns:
+  enable: true
+  enhanced-mode: redir-host
+  use-hosts: false
+  use-system-hosts: false
+  default-nameserver: [127.0.0.1]
+  nameserver: ["127.0.0.1:9"]
+  nameserver-policy:
+    "localhost": [system]
+rules:
+  - MATCH,REJECT

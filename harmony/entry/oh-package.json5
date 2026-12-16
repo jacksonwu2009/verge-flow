@@ -1,0 +1,1 @@
+{"modelVersion":"6.0.0","name":"entry","version":"1.0.0","description":"Verge Flow","license":"GPL-3.0-only","dependencies":{"libvergeflow.so":"file:./src/main/cpp/types/libvergeflow"}}

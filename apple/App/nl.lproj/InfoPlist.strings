@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Verbinding maken met de abonnementen en proxyservers die je op het lokale netwerk toevoegt.";
+"NSCameraUsageDescription" = "De camera scant QR-codes voor abonnementen.";
+"NSPhotoLibraryAddUsageDescription" = "De QR-code wordt in Foto’s bewaard wanneer je op ‘Afbeelding opslaan’ tikt.";

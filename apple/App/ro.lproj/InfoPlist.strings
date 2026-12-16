@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Conectează-te la abonamentele și serverele proxy locale pe care le adaugi.";
+"NSCameraUsageDescription" = "Camera este folosită pentru a scana codurile QR ale abonamentelor.";
+"NSPhotoLibraryAddUsageDescription" = "Codul QR al abonamentului se salvează în Poze când atingi Salvează imaginea.";

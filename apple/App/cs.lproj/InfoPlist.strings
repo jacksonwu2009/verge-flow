@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Připojovat se k místním předplatným a proxy serverům, které přidáte.";
+"NSCameraUsageDescription" = "Fotoaparát slouží ke čtení QR kódů odběrů.";
+"NSPhotoLibraryAddUsageDescription" = "Klepnutím na „Uložit obrázek“ uložíte QR kód odběru do Fotek.";

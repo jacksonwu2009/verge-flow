@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "התחברות למינויים ולשרתי פרוקסי ברשת המקומית שהוספת.";
+"NSCameraUsageDescription" = "המצלמה משמשת לסריקת קודי QR של מינויים.";
+"NSPhotoLibraryAddUsageDescription" = "לחיצה על שמירת תמונה תשמור את קוד ה־QR של המינוי בתמונות.";
