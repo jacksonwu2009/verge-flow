@@ -34,7 +34,6 @@ import BackgroundTasks
         WindowGroup {
             RootView()
                 .buttonStyle(FlowButtonStyle())
-                .id(language.value.tag)
                 .environmentObject(store)
                 .environmentObject(language)
                 .environment(\.locale, language.value.locale)
@@ -57,29 +56,52 @@ import BackgroundTasks
     }
 }
 
+enum FlowDestination: Hashable {
+    case events, connections, rules, language, about
+}
+
 struct RootView: View {
     @EnvironmentObject private var store: Store
+    @EnvironmentObject private var language: InterfaceLanguage
+    @State private var path: [FlowDestination] = []
     @State private var barHeight: CGFloat = 72
 
-    // Inset the scroll content, not the page controller's bounds. Rows
-    // pass behind the glass while scrolling and clear it at the end.
-    private func page(_ root: some View) -> some View {
-        NavigationStack { root }
-            .contentMargins(.bottom, barHeight + 8, for:.scrollContent)
-            .contentMargins(.bottom, barHeight, for:.scrollIndicators)
-    }
-
     var body: some View {
-        TabView(selection:$store.page) {
-            page(HomeScreen()).tag(0)
-            page(NodesScreen()).tag(1)
-            page(ProfilesScreen()).tag(2)
-            page(SettingsScreen()).tag(3)
+        // Keep the pager below pushed screens. Otherwise its pan gesture can
+        // win the edge swipe, leaving a cached navigation bar over a tab.
+        NavigationStack(path: $path) {
+            TabView(selection:$store.page) {
+                HomeScreen().tag(0)
+                NodesScreen().tag(1)
+                ProfilesScreen().tag(2)
+                SettingsScreen().tag(3)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .id(language.value.tag)
+            .background(Color.flowBase.ignoresSafeArea())
+            // The previous title labels the system back button for VoiceOver.
+            // Keep it empty whenever a tab itself is on screen.
+            .navigationTitle(path.isEmpty ? "" : tr("back"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: FlowDestination.self) { destination in
+                switch destination {
+                case .events: EventsScreen()
+                case .connections: ConnectionsScreen()
+                case .rules: RulesScreen()
+                case .language: LanguageScreen()
+                case .about: AboutScreen()
+                }
+            }
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
-        .background(Color.flowBase.ignoresSafeArea())
+        .contentMargins(.bottom, barHeight + 8, for:.scrollContent)
+        .contentMargins(.bottom, barHeight, for:.scrollIndicators)
+        .onChange(of: store.page) { _, _ in
+            if !path.isEmpty { path.removeAll() }
+        }
         .overlay(alignment:.bottom) {
             FlowTabs(selection:$store.page)
+                .id(language.value.tag)
                 .onGeometryChange(for:CGFloat.self) { $0.size.height } action: { barHeight = $0 }
         }
         .tint(.flow)

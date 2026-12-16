@@ -71,6 +71,19 @@ enum Phase { case off, starting, on, stopping }
             try await Task.sleep(for: .milliseconds(100))
         }
     }
+    // A successful start request can still read as disconnected until the
+    // first status notification. Wait for acknowledgement, not a full connection.
+    // Stop waiting on provider failure or if the system never acknowledges.
+    func startAndWaitForStatus(autoConnect: Bool) async throws {
+        // An earlier session may have failed while the app was suspended.
+        Disk.discard("failure")
+        try await start(autoConnect: autoConnect)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while phase == .off && ContinuousClock.now < deadline {
+            if (try? Disk.read("failure")) != nil { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+    }
     func waitForConnection(revision: String, cancelled: () -> Bool) async throws -> Reply {
         let deadline = ContinuousClock.now + .seconds(45)
         var sawStart = false

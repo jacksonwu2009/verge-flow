@@ -76,9 +76,14 @@ extension View {
     func formField() -> some View {
         self.padding(14).background(Color.flowPanel, in: RoundedRectangle(cornerRadius: 15))
     }
-    func screen(_ title: String) -> some View {
+    func tabScreen() -> some View {
         self.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(Color.flowBase.ignoresSafeArea()).navigationTitle(title.isEmpty ? tr("back") : title).navigationBarTitleDisplayMode(.inline)
+            .background(Color.flowBase.ignoresSafeArea())
+    }
+    func screen(_ title: String) -> some View {
+        tabScreen()
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
     }
 }
 // Glass is reserved for controls over the content. Keep the native
@@ -185,6 +190,7 @@ struct ModeBar: View {
 struct FlowButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     var tinted = false
+    var dimWhenDisabled = true
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(Color.flow)
@@ -192,7 +198,7 @@ struct FlowButtonStyle: ButtonStyle {
             .padding(.vertical, tinted ? 9 : 0)
             .background(tinted ? Color.flowTint : Color.clear, in: RoundedRectangle(cornerRadius:12))
             .contentShape(Rectangle())
-            .opacity(enabled ? 1 : 0.55)
+            .opacity(enabled || !dimWhenDisabled ? 1 : 0.55)
     }
 }
 

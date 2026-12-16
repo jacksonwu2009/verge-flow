@@ -383,6 +383,11 @@ extension FlowUITests {
         capture("iOS-Languages")
         button("lang-zh-Hans")
         XCTAssertTrue(tabButton("设置").waitForExistence(timeout:8))
+        verifyRootHeader("flow-settings-info")
+        button("flow-settings-info")
+        XCTAssertTrue(app.navigationBars.buttons["返回"].waitForExistence(timeout:6))
+        popDetail()
+        verifyRootHeader("flow-settings-info")
         app.terminate()
         app.launch()
         XCTAssertTrue(tabButton("设置").waitForExistence(timeout:10))
@@ -392,6 +397,7 @@ extension FlowUITests {
         XCTAssertTrue(tabButton("Settings").waitForExistence(timeout:8))
         tab("Home")
         capture("iOS-English")
+        openHeaderEditor("flow-home-add", cancel:"Cancel")
     }
 
 }
@@ -607,6 +613,57 @@ extension FlowUITests {
 
 
 extension FlowUITests {
+    private func verifyRootHeader(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let action = app.buttons[id].firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout:8), file:file, line:line)
+        XCTAssertTrue(action.isHittable, "Header blocked: \(id)", file:file, line:line)
+        XCTAssertFalse(app.navigationBars.firstMatch.exists, "A tab root still has a system navigation bar", file:file, line:line)
+        XCTAssertFalse(app.staticTexts["返回"].firstMatch.exists, file:file, line:line)
+    }
+    private func openHeaderEditor(_ id: String, cancel: String = "取消") {
+        verifyRootHeader(id)
+        // Target the actual top action, never the similarly labelled empty-state button.
+        app.buttons[id].firstMatch.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()
+        XCTAssertTrue(app.buttons["save-profile"].firstMatch.waitForExistence(timeout:8))
+        button(cancel)
+        verifyRootHeader(id)
+    }
+    private func popDetail() {
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout:6))
+        back.tap()
+    }
+
+    func testLanguageBackKeepsHeadersInteractive() throws {
+        launch()
+        tab("设置")
+        button("select-language")
+        XCTAssertTrue(app.buttons["lang-system"].waitForExistence(timeout:8))
+        popDetail()
+        verifyRootHeader("flow-settings-info")
+        capture("Settings-after-language-back")
+        button("flow-settings-info")
+        XCTAssertTrue(app.navigationBars["关于 Verge Flow"].waitForExistence(timeout:6))
+        popDetail()
+        button("select-language")
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout:6))
+        popDetail()
+        tab("配置")
+        openHeaderEditor("flow-profiles-add")
+        tab("首页")
+        capture("Home-after-language-back")
+        openHeaderEditor("flow-home-add")
+        button("flow-home-events")
+        XCTAssertTrue(app.navigationBars["运行记录"].waitForExistence(timeout:6))
+        popDetail()
+        verifyRootHeader("flow-home-add")
+        tab("设置")
+        button("select-language")
+        XCTAssertTrue(app.buttons["lang-system"].waitForExistence(timeout:8))
+        tab("首页")
+        verifyRootHeader("flow-home-add")
+    }
+
     func testNavigationAndSheets() throws {
         launch()
         tab("设置")
@@ -631,6 +688,7 @@ extension FlowUITests {
         checkTab("profiles")
         tab("首页")
         checkTab("home")
+        openHeaderEditor("flow-home-add")
     }
 }
 
@@ -751,7 +809,13 @@ extension FlowUITests {
             let other = value(close)
             let prefix = "iOS-Switch-" + lang
             capture(prefix + (start ? "-on" : "-off"))
-            let trackX = rtl ? ipv6.frame.minX+26 : ipv6.frame.maxX-26
+            // The accessible switch spans the entire list row. Its trailing
+            // inset is outside the native thumb's hit area.
+            let trackWidth: CGFloat
+            if #available(iOS 26.0, *) { trackWidth = UISwitch().intrinsicContentSize.width }
+            else { trackWidth = 52 }
+            let trackInset = 18 + trackWidth / 2
+            let trackX = rtl ? ipv6.frame.minX + trackInset : ipv6.frame.maxX - trackInset
             func point(_ x:CGFloat, _ y:CGFloat) -> XCUICoordinate {
                 app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:x,dy:y))
             }
@@ -761,11 +825,16 @@ extension FlowUITests {
             // The accessibility value changes before the visual transition ends.
             Thread.sleep(forTimeInterval:0.35)
             capture(prefix + (start ? "-off" : "-on"))
-            let step:CGFloat = (rtl != start) ? 14 : -14
-            let y = ipv6.frame.midY
-            point(trackX-step,y).press(forDuration:0.1,thenDragTo:point(trackX+step,y),
-                withVelocity:.slow,thenHoldForDuration:0.12)
-            XCTAssertTrue(settings.isSelected)
+            // Exercise drags in both directions even on a fresh installation.
+            for target in [start, !start] {
+                let step:CGFloat = (rtl != target) ? 16 : -16
+                let y = ipv6.frame.midY
+                point(trackX-step,y).press(forDuration:0.25,thenDragTo:point(trackX+step,y),
+                    withVelocity:.slow,thenHoldForDuration:0.15)
+                XCTAssertTrue(settings.isSelected)
+                XCTAssertEqual(value(ipv6),target)
+            }
+            point(trackX,ipv6.frame.midY).tap()
             XCTAssertEqual(value(ipv6),start)
             let labelX = rtl ? ipv6.frame.maxX-55 : ipv6.frame.minX+55
             point(labelX,close.frame.midY).tap()

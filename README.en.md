@@ -73,9 +73,9 @@ Both builds use the same features, rules and languages. On iOS, the app and exte
 
 Swipe between **Home**, **Proxies**, **Profiles** and **Settings**. Drag along the bottom bar to highlight a label and release to jump to it, or tap a tab directly. The bar has no separate selection background. Navigation stops at the first and last page. Vertical scrolling and gestures inside dialogs stay within their current views. Right-to-left languages reverse both tab order and swipe direction.
 
-On iOS 26 and later, [SwiftUI Liquid Glass](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views) appears on the floating tab bar, top actions, power button and floating notices. iOS 17 and 18 use system materials and a solid power button. Reduce Transparency selects opaque surfaces and Reduce Motion makes switch transitions immediate.
+On iOS 26 and later, [SwiftUI Liquid Glass](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views) appears on the floating tab bar, top actions, power button and floating notices. iOS 17 and 18 use system materials and a solid power button. Reduce Transparency gives these controls opaque backgrounds. Reduce Motion makes the connection card change color immediately.
 
-Tap a setting’s label or track, or drag its thumb. The thumb diameter stays at 26 inside a 52 × 32 track with a 3-unit inset. Measurements use dp on Android and points on iOS. Color and position animate together over about 190 ms. Gestures starting outside the switch still scroll or change pages.
+Tap a setting’s label or switch, or drag its thumb. On iOS 26 and later, Settings uses native switches. Touch and hold or drag the thumb to see Liquid Glass. The switches respect system accessibility settings. Android and iOS 17 and 18 keep the thumb diameter at 26 inside a 52 × 32 track with a 3-unit inset, measured in dp on Android and points on iOS. Gestures starting outside the switch still scroll or change pages.
 
 ## Language
 

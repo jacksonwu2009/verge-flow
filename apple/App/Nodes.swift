@@ -25,7 +25,7 @@ struct NodesScreen: View {
         VStack(spacing: 12) {
             Header(title: tr("proxies")) {
                 if store.current != nil {
-                    NavigationLink { RulesScreen() } label: {
+                    NavigationLink(value: FlowDestination.rules) {
                         Image(systemName:"list.bullet").font(.system(size:20,weight:.medium)).foregroundStyle(Color.ink)
                             .frame(width:44,height:44).contentShape(Rectangle())
                     }.accessibilityLabel(tr("routing"))
@@ -91,7 +91,7 @@ struct NodesScreen: View {
                 Blank(symbol:"network",title:tr("no_groups"),hint:tr("check_groups"),label:tr("manage_profiles")) { store.page = 2 }
             }
         }
-        .padding(.horizontal,18).frame(maxWidth:680).screen("").toolbar(.hidden, for:.navigationBar)
+        .padding(.horizontal,18).frame(maxWidth:680).tabScreen()
         .onChange(of:store.settings.mode) { _, _ in chosen = "" }
         .onChange(of:store.settings.active) { _, _ in chosen = ""; search = "" }
     }

@@ -8,15 +8,17 @@ struct HomeScreen: View {
         ScrollView {
             VStack(spacing: 14) {
                 Header(title: "Verge Flow", logo: true) {
-                    NavigationLink { EventsScreen() } label: {
+                    NavigationLink(value: FlowDestination.events) {
                         Image(systemName: "clock.arrow.circlepath").font(.system(size: 20, weight: .medium))
                             .foregroundStyle(Color.ink).frame(width: 44, height: 44).contentShape(Rectangle())
-                    }.accessibilityLabel(tr("events"))
+                    }.accessibilityLabel(tr("events")).accessibilityIdentifier("flow-home-events")
                     HeaderButton(icon: "plus", label: tr("add_profile"), tint: .flow, action: add)
+                        .accessibilityIdentifier("flow-home-add")
                 }
                 Hero()
                 if let failure = store.lastFailure { Text(failure.text).font(.subheadline).foregroundStyle(.red).panel() }
-                if store.connected && store.runningRevision != store.current?.revision {
+                if store.connected, !store.runningRevision.isEmpty, let current = store.current,
+                   store.runningRevision != current.revision {
                     Text(tr("new_profile_reconnect")).font(.subheadline).foregroundStyle(.orange).panel()
                 }
                 if store.current == nil {
@@ -34,15 +36,15 @@ struct HomeScreen: View {
                 }
                 ModeBar()
                 if let p = store.current { CurrentRoutes(profile: p) }
-                NavigationLink { ConnectionsScreen() } label: { Traffic() }.buttonStyle(FlowButtonStyle())
+                NavigationLink(value: FlowDestination.connections) { Traffic() }.buttonStyle(FlowButtonStyle())
                 if store.current != nil {
                     HStack(spacing: 12) {
-                        NavigationLink { RulesScreen() } label: {
+                        NavigationLink(value: FlowDestination.rules) {
                             Label(tr("routing"), systemImage: "list.bullet").titleText(15)
                                 .lineLimit(2).minimumScaleFactor(0.72).multilineTextAlignment(.leading)
                                 .frame(maxWidth:.infinity, minHeight:38, alignment:.leading).panel(14)
                         }.buttonStyle(FlowButtonStyle())
-                        NavigationLink { EventsScreen() } label: {
+                        NavigationLink(value: FlowDestination.events) {
                             Label(tr("events"), systemImage: "clock.arrow.circlepath").titleText(15)
                                 .lineLimit(2).minimumScaleFactor(0.72).multilineTextAlignment(.leading)
                                 .frame(maxWidth:.infinity, minHeight:38, alignment:.leading).panel(14)
@@ -50,7 +52,7 @@ struct HomeScreen: View {
                     }
                 }
             }.padding(.horizontal,18).padding(.bottom,24).frame(maxWidth: 680)
-        }.screen("").toolbar(.hidden, for: .navigationBar)
+        }.tabScreen()
     }
 }
 private struct PowerControl: View {
@@ -58,23 +60,30 @@ private struct PowerControl: View {
     let spinning: Bool
     let connected: Bool
 
-    @ViewBuilder private var icon: some View {
-        if spinning { ProgressView().controlSize(.large) }
-        else { Image(systemName:"power").font(.system(size:35,weight:.semibold)) }
+    // The same glass surface stays mounted while the symbol changes.
+    private var icon: some View {
+        ZStack {
+            Image(systemName:"power").font(.system(size:35,weight:.semibold))
+                .opacity(spinning ? 0 : 1)
+            if spinning { ProgressView().controlSize(.large).transition(.identity) }
+        }
+        .frame(width:82,height:82)
+        .contentShape(Circle())
     }
     var body: some View {
         if #available(iOS 26.0, *), !opaque {
             icon.foregroundStyle(.white).tint(.white)
-                .frame(width:82,height:82)
-                .glassEffect(.clear.tint(.black.opacity(0.17)), in: Circle())
+                .glassEffect(.clear.tint(.black.opacity(0.17)).interactive(), in: Circle())
         } else {
             icon.foregroundStyle(connected ? Color(hex:0x007766) : Color(hex:0x4356db))
-                .frame(width:82,height:82).background(Color.white,in:Circle())
+                .background(Color.white,in:Circle())
         }
     }
 }
 private struct Hero: View {
     @EnvironmentObject private var store: Store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var onlineColor: Bool { store.connected || store.phase == .stopping }
     var title: String {
         switch store.phase { case .off: tr("disconnected"); case .on: tr("connected"); case .starting: tr("connecting"); case .stopping: tr("stopping") }
     }
@@ -118,7 +127,7 @@ private struct Hero: View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 7) {
-                    Circle().fill(store.connected ? Color.mintMark : Color.white.opacity(0.75)).frame(width:7,height:7)
+                    Circle().fill(onlineColor ? Color.mintMark : Color.white.opacity(0.75)).frame(width:7,height:7)
                     Text(tr("system_vpn")).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
                 }
                 connectionTitle
@@ -132,8 +141,12 @@ private struct Hero: View {
                 store.startOrStop()
                 #endif
             } label: {
-                PowerControl(spinning:store.switching,connected:store.connected)
-            }.buttonStyle(FlowButtonStyle()).disabled(store.switching && store.switchingTo.isEmpty).accessibilityLabel(action)
+                PowerControl(spinning:store.switching,connected:onlineColor)
+            }
+            .buttonStyle(FlowButtonStyle(dimWhenDisabled:false))
+            .disabled(store.switching && store.switchingTo.isEmpty)
+            .accessibilityLabel(action)
+            .accessibilityIdentifier("flow-power")
         }
         .padding(.leading, 23).padding(.trailing, 28).padding(.vertical,20)
         .frame(maxWidth: .infinity,minHeight: 163)
@@ -157,8 +170,16 @@ private struct Hero: View {
                 }
             }
         }
-        .background(LinearGradient(colors: store.connected ? Color.flowOnline : Color.flowHero,
-                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+        .background {
+            // Animate only the connection tint. Keep an opaque base under it
+            // throughout the transition, including during a rapid reversal.
+            LinearGradient(colors:Color.flowHero, startPoint:.topLeading, endPoint:.bottomTrailing)
+                .overlay {
+                    LinearGradient(colors:Color.flowOnline, startPoint:.topLeading, endPoint:.bottomTrailing)
+                        .opacity(onlineColor ? 1 : 0)
+                        .animation(reduceMotion ? nil : .easeInOut(duration:0.24), value:onlineColor)
+                }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }

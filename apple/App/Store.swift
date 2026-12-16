@@ -105,12 +105,12 @@ private struct Source {
     @Published var isReady = false
     private let tunnel = Tunnel()
     private var observation: NSObjectProtocol?
-    private var polling = false
+    private var pollingEpoch: Int?
     private var loading = false
     private var lastPreview = UUID()
     private var readOnly = false
     private var tick = 0
-    private var starting = false
+    private var changingConnection = false
     var current: Profile? { settings.profile }
     var connected: Bool { phase == .on }
     var switching: Bool { phase == .starting || phase == .stopping }
@@ -135,7 +135,7 @@ private struct Source {
     private func save(_ prefs: Preferences) throws {
         guard !readOnly else { throw Issue("no_writes") }
         try Disk.saveJSON(prefs, "index.json")
-        settings = prefs
+        if settings != prefs { settings = prefs }
         try writeLaunch(prefs)
     }
     private func writeLaunch(_ prefs: Preferences) throws {
@@ -429,45 +429,52 @@ private struct Source {
         if current == nil { editorError = nil; draft = Draft(); return }
         guard !switching else { return }
         perform {
-            if self.connected {
-                self.phase = .stopping
-                do { try await self.tunnel.stop() }
-                catch { self.phase = self.tunnel.phase; throw error }
-            } else {
-                self.lastFailure = nil
-                try self.save(self.settings)
-                self.starting = true
-                self.phase = .starting
-                do {
-                    try await self.tunnel.start(autoConnect: self.settings.autoConnect)
+            // Ignore old provider replies and intermediate notifications while
+            // NetworkExtension is applying the command. stopVPNTunnel returns
+            // before the old session actually leaves the connected state.
+            let stopping = self.connected
+            self.pollEpoch &+= 1
+            self.changingConnection = true
+            do {
+                if stopping {
+                    self.phase = .stopping
+                    try await self.tunnel.stopAndWait()
+                } else {
+                    self.lastFailure = nil
+                    try self.save(self.settings)
+                    self.phase = .starting
+                    try await self.tunnel.startAndWaitForStatus(autoConnect: self.settings.autoConnect)
                     self.runningRevision = self.current?.revision ?? ""
-                    self.starting = false
-                    await self.poll()
-                } catch {
-                    self.phase = .off; self.starting = false
-                    throw error
                 }
+            } catch {
+                self.changingConnection = false
+                self.phase = self.tunnel.phase
+                throw error
             }
+            self.changingConnection = false
+            await self.poll()
         }
     }
     func poll() async {
-        guard !polling && !starting && switchingTo.isEmpty else { return }
+        guard pollingEpoch != pollEpoch && !changingConnection && switchingTo.isEmpty else { return }
         let epoch = pollEpoch
-        polling = true; defer { polling = false }
+        pollingEpoch = epoch
+        defer { if pollingEpoch == epoch { pollingEpoch = nil } }
         let previous = phase
-        phase = tunnel.phase
+        let observed = tunnel.phase
+        if observed != previous { phase = observed }
         if connected {
             do {
                 let currentStats = try await tunnel.send(CoreRequest("status"))
                 guard epoch == pollEpoch else { return }
                 stats = currentStats
-                if let revision = currentStats.revision { runningRevision = revision }
+                if let revision = currentStats.revision, revision != runningRevision { runningRevision = revision }
                 history.append(Sample(up: currentStats.up ?? 0, down: currentStats.down ?? 0))
                 if history.count > 48 { history.removeFirst() }
                 if previous != .on || tick % 12 == 0 {
                     let fresh = try await tunnel.send(CoreRequest("groups")).groups ?? []
                     guard epoch == pollEpoch else { return }
-                    groups = fresh
+                    if groups != fresh { groups = fresh }
                 }
                 tick += 1
                 if previous != .on {

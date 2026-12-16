@@ -25,6 +25,7 @@ struct ProfilesScreen: View {
                         }
                     }
                     HeaderButton(icon:"plus",label:tr("add_profile"),tint:.flow) { add() }
+                        .accessibilityIdentifier("flow-profiles-add")
                 }
                 HStack(alignment:.top,spacing:10) {
                     QRShortcut(icon:"link",key:"subscribe") { add() }
@@ -42,7 +43,7 @@ struct ProfilesScreen: View {
                 }
             }.padding(.horizontal,18).padding(.bottom,24).frame(maxWidth:680)
         }
-        .screen("").toolbar(.hidden,for:.navigationBar)
+        .tabScreen()
         .fullScreenCover(item:$qr) { route in
             switch route {
             case .share(let profile):

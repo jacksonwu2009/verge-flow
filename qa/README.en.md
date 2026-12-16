@@ -101,7 +101,10 @@ For iOS, use a dedicated simulator with **System language** selected. Run these 
 | `testTabNavigation` | Consecutive pages, boundaries, scrolling, dragging across the tab bar, taps and single selection |
 | `testRightToLeftTabs` | Arabic order, swipe direction, target selection and a Settings screenshot |
 | `testNavigationAndSheets` | Language detail, edge navigation and horizontal gestures in the add-profile sheet |
+| `testLanguageBackKeepsHeadersInteractive` | Back out of Language twice without making a selection. Check the Settings, Home and Profiles header actions and switch tabs directly from a detail screen. |
 | `testBottomClearance` | The About row stays fully visible and tappable at the bottom of Settings |
+
+On an iPhone 13 running iOS 18, connect a signed build using a test VPN profile. Open Settings → Language and go back without choosing a language. Repeat with an edge swipe. Check that no extra Back title appears on any tab, both Home and Profiles open the editor from the top + button, and Home opens Events. Disconnect and reconnect twice. Check for any brief return to the previous state or flicker in the header or tab bar. The simulator core check cannot exercise system VPN notifications on a device.
 
 ## Settings switches
 
@@ -112,7 +115,7 @@ export FLOW_QA_OUT="$(mktemp -d)"
 python3 qa/switches-android.py
 ```
 
-On a disconnected iPhone simulator following the system language, run `testSettingsSwitches`. It checks accessible switch state, label taps, track taps, dragging, tab selection and restoration of the original values. Repeat in light and dark mode on both platforms.
+On a disconnected iPhone simulator following the system language, run `testSettingsSwitches`. It checks accessible switch state, label taps, track taps, drags in both directions, tab selection and restoration of the original values. Repeat in light and dark mode on both platforms. On iOS 27, press and drag the IPv6 thumb to inspect the native Liquid Glass effect. Check that the final position matches the setting after release.
 
 ## Screens after a language change
 

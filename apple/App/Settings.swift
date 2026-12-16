@@ -14,10 +14,10 @@ struct SettingsScreen: View {
     var body: some View {
         VStack(spacing:4) {
             Header(title:tr("settings")) {
-                NavigationLink { About() } label: {
+                NavigationLink(value: FlowDestination.about) {
                     Image(systemName:"info.circle").font(.system(size:20,weight:.medium)).foregroundStyle(Color.ink)
                         .frame(width:44,height:44).contentShape(Rectangle())
-                }.accessibilityLabel(tr("about"))
+                }.accessibilityLabel(tr("about")).accessibilityIdentifier("flow-settings-info")
             }.padding(.horizontal,18)
             List {
                 Section {
@@ -36,7 +36,7 @@ struct SettingsScreen: View {
                 } header: { Text(tr("network")) } footer: { Text(tr("reconnect")) }
                     .listRowBackground(Color.flowPanel)
                 Section {
-                    NavigationLink { LanguageScreen() } label: {
+                    NavigationLink(value: FlowDestination.language) {
                         SettingLabel(icon:"character.bubble", title:tr("language"), note:language.subtitle)
                     }.accessibilityIdentifier("select-language")
                     #if !targetEnvironment(simulator)
@@ -56,32 +56,40 @@ struct SettingsScreen: View {
                 } header: { Text(tr("system_section")) }
                     .listRowBackground(Color.flowPanel)
                 Section {
-                    NavigationLink { ConnectionsScreen() } label: { SettingLabel(icon:"waveform.path.ecg",title:tr("connections")) }
-                    NavigationLink { EventsScreen() } label: { SettingLabel(icon:"clock.arrow.circlepath",title:tr("events")) }
-                    NavigationLink { About() } label: { SettingLabel(icon:"info.circle",title:tr("about_title"),note:"1.0.0 beta 5") }
+                    NavigationLink(value: FlowDestination.connections) { SettingLabel(icon:"waveform.path.ecg",title:tr("connections")) }
+                    NavigationLink(value: FlowDestination.events) { SettingLabel(icon:"clock.arrow.circlepath",title:tr("events")) }
+                    NavigationLink(value: FlowDestination.about) { SettingLabel(icon:"info.circle",title:tr("about_title"),note:"1.0.0 beta 5") }
                         .accessibilityIdentifier("flow-settings-about")
                 } header: { Text(tr("diagnostics")) }.listRowBackground(Color.flowPanel)
             }.toggleStyle(SettingSwitchStyle()).buttonStyle(FlowButtonStyle()).scrollContentBackground(.hidden).listSectionSpacing(16)
-        }.screen("").toolbar(.hidden,for:.navigationBar)
+        }.tabScreen()
             .sheet(item:$edit) { kind in
                 AddressEditor(kind:kind, initial:kind == .dns ? store.settings.dns : store.settings.testURL).buttonStyle(FlowButtonStyle())
             }
     }
 }
-// The whole row is one accessible Toggle. Only the track captures horizontal
-// drags, so the rest of the row still scrolls and pages normally.
+// Use the platform's interactive glass thumb where available. The older
+// track keeps the same thumb diameter in both states on iOS 17 and 18.
 private struct SettingSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing:0) {
             Button { configuration.isOn.toggle() } label: {
                 configuration.label.padding(.trailing,12).frame(maxWidth:.infinity, minHeight:44, alignment:.leading)
             }
-            SwitchTrack(isOn:configuration.$isOn)
+            if #available(iOS 26.0, *) {
+                Toggle(isOn:configuration.$isOn) { configuration.label }
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .tint(Color.adaptive(0x4356db,0x6378ed))
+                    .fixedSize().frame(minHeight:44)
+            } else {
+                SwitchTrack(isOn:configuration.$isOn)
+                    .sensoryFeedback(.selection, trigger:configuration.isOn)
+            }
         }
         .accessibilityRepresentation {
             Toggle(isOn:configuration.$isOn) { configuration.label }.toggleStyle(.switch)
         }
-        .sensoryFeedback(.selection, trigger:configuration.isOn)
     }
 }
 
@@ -196,7 +204,7 @@ private struct AddressEditor: View {
         }.presentationDetents([.medium,.large]).onAppear { value = initial }
     }
 }
-private struct About: View {
+struct AboutScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing:14) {
@@ -224,8 +232,7 @@ private struct About: View {
     }
 }
 
-// Keep the navigation stack in the selected tab. Application state and the
-// network session are owned by Store and survive an interface-language change.
+// The network session lives in Store and survives an interface-language change.
 @MainActor final class InterfaceLanguage: ObservableObject {
     @Published private(set) var value = Translations.current
     func select(_ code: String) {
@@ -243,10 +250,11 @@ private struct About: View {
     }
 }
 
-private struct LanguageScreen: View {
+struct LanguageScreen: View {
     @EnvironmentObject private var language: InterfaceLanguage
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var pendingChoice: String?
 
     private struct Entry: Identifiable {
         let id: String
@@ -268,8 +276,8 @@ private struct LanguageScreen: View {
     private func row(_ code: String, _ name: String, _ note: String) -> some View {
         let selected = language.value.choice == code
         return Button {
+            pendingChoice = selected ? nil : code
             dismiss()
-            if !selected { language.select(code) }
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading,spacing:4) {
@@ -300,6 +308,11 @@ private struct LanguageScreen: View {
         .scrollContentBackground(.hidden)
         .background(Color.flowBase)
         .navigationTitle(tr("language")).navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .searchable(text:$query,placement:.navigationBarDrawer(displayMode:.always),prompt:Text(tr("search_language")))
+        .onDisappear {
+            // Do not replace localized content during an interactive pop.
+            if let pendingChoice { language.select(pendingChoice) }
+        }
     }
 }
