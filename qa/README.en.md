@@ -102,6 +102,7 @@ For iOS, use a dedicated simulator with **System language** selected. Run these 
 | `testRightToLeftTabs` | Arabic order, swipe direction, target selection and a Settings screenshot |
 | `testNavigationAndSheets` | Language detail, edge navigation and horizontal gestures in the add-profile sheet |
 | `testLanguageBackKeepsHeadersInteractive` | Back out of Language twice without making a selection. Check the Settings, Home and Profiles header actions and switch tabs directly from a detail screen. |
+| `testLanguageKeepsSettingsPosition` | Scroll Settings on an iPhone, switch to Traditional Chinese and restore the system language. Verify the Language row position, localized label, selected tab and header action. |
 | `testBottomClearance` | The About row stays fully visible and tappable at the bottom of Settings |
 
 On an iPhone 13 running iOS 18, connect a signed build using a test VPN profile. Open Settings → Language and go back without choosing a language. Repeat with an edge swipe. Check that no extra Back title appears on any tab, both Home and Profiles open the editor from the top + button, and Home opens Events. Disconnect and reconnect twice. Check for any brief return to the previous state or flicker in the header or tab bar. The simulator core check cannot exercise system VPN notifications on a device.
@@ -147,7 +148,7 @@ The script checks the emulator name, selects English and measures the full label
 
 `python3 qa/verify-languages.py` compares Android and iOS declarations, strings, placeholders, native errors and local-network prompts. Pass APK, IPA or simulator ZIP paths as extra arguments to compare packaged messages. A structural check cannot judge whether a translation sounds natural.
 
-Use a dedicated English Android 13 or later emulator with the app installed and VPN disconnected. Start on Home. The first script changes languages, checks the four bottom labels and layout direction, takes screenshots and restores the original locale. The second compares pixels before and during a press in Simplified Chinese, imports a direct profile and restores the system language.
+Use a dedicated English Android 13 or later emulator with the app installed and VPN disconnected. Start on Home. The first script changes languages, checks the four bottom labels and layout direction, takes screenshots and verifies that each switch keeps the same `MainActivity` instance. It restores the original locale at the end. The second compares pixels before and during a press in Simplified Chinese, imports a direct profile and restores the system language.
 
 ```sh
 export FLOW_QA_OUT="$(mktemp -d)"

@@ -634,6 +634,35 @@ extension FlowUITests {
         back.tap()
     }
 
+    func testLanguageKeepsSettingsPosition() throws {
+        launch()
+        tab("设置")
+        let link = app.buttons["select-language"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout:8))
+        let initial = link.frame.midY
+        app.swipeUp()
+        let before = link.frame.midY
+        try XCTSkipIf(initial - before < 40, "Use an iPhone with scrollable Settings")
+        XCTAssertTrue(link.isHittable)
+        link.tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout:8))
+        search.tap()
+        search.typeText("zh-Hant")
+        button("lang-zh-Hant")
+        XCTAssertTrue(tabButton("設定").waitForExistence(timeout:8))
+        verifyRootHeader("flow-settings-info")
+        XCTAssertTrue(tabButton("設定").isSelected)
+        XCTAssertTrue(link.label.contains("語言"))
+        // Both Chinese layouts have similar row heights. A recreated pager
+        // would put the language row back at its original, unscrolled position.
+        XCTAssertEqual(link.frame.midY, before, accuracy:16)
+        link.tap()
+        button("lang-system")
+        XCTAssertTrue(tabButton("设置").waitForExistence(timeout:8))
+        XCTAssertEqual(link.frame.midY, before, accuracy:16)
+    }
+
     func testLanguageBackKeepsHeadersInteractive() throws {
         launch()
         tab("设置")

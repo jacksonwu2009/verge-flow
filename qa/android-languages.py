@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Check the installed APK's tabs and direction on a disposable Android 13+ emulator."""
+"""Check tabs, direction and Activity continuity on a disposable Android 13+ emulator."""
 from pathlib import Path
 import json
 import os
@@ -22,9 +22,19 @@ def select(tag):
     assert not tag or re.fullmatch('[a-zA-Z0-9,-]+',tag)
     sh('cmd locale set-app-locales '+app+(' --locales '+tag if tag else ''))
 
+def activity_instance():
+    # The ActivityRecord survives a relaunch, and an instance ID can recur
+    # in a fresh process. Check both the PID and the local Activity.
+    dump = sh('dumpsys activity '+app+'/.MainActivity')
+    pid = re.search(r'\bpid=(\d+)', dump)
+    instance = re.search(r'Local Activity ([0-9a-fA-F]+) State:', dump)
+    assert pid and instance, 'Could not identify the running MainActivity'
+    return pid.group(1), instance.group(1)
+
 def verify(tag):
     text = load(tag)
     tabs = [norm(text[k]) for k in ('home','proxies','profiles','settings')]
+    before = activity_instance()
     select(tag)
     time.sleep(.5)
     for _ in range(6):
@@ -42,6 +52,8 @@ def verify(tag):
     coords = [pos[t] for t in tabs]
     assert len(set(coords)) == 4 and coords == sorted(coords,reverse=direction), (tag, coords)
     snap('lang-'+tag)
+    after = activity_instance()
+    assert before == after, f'MainActivity recreated for {tag} ({before} -> {after})'
     print('PASS',tag,'RTL' if direction else 'LTR',flush=True)
 
 def main(tags):

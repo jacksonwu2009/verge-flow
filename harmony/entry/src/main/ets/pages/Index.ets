@@ -49,6 +49,8 @@ struct Index {
   private selectedFile?: Uint8Array
   private swiper: SwiperController = new SwiperController()
   private subScroll: Scroller = new Scroller()
+  private settingsScroll: Scroller = new Scroller()
+  private settingsOffset: number = 0
   private stage?: window.Window
 
   private t(key: string,a: string = '',b: string = ''): string { return this.app.t(key,a,b) }
@@ -148,6 +150,10 @@ struct Index {
   }
   private async open(screen: string, p?: Profile): Promise<void> {
     if (this.app.busy) { return }
+    // Rebuild translated labels on return, restoring the list before its first frame.
+    if (TOPICS[this.page] === 'settings') {
+      this.settingsOffset = Math.max(0, this.settingsScroll.currentOffset()?.yOffset ?? 0)
+    }
     this.query = ''
     this.shown = 60
     this.confirming = ''
@@ -839,7 +845,7 @@ struct Index {
   }
   @Builder
   settings() {
-    Scroll() {
+    Scroll(this.settingsScroll) {
       Column({space:10}) {
         this.smallTitle(()=>this.t('network'))
         Column() {
@@ -875,6 +881,7 @@ struct Index {
         }.direction(this.order()).panel().padding({left:17,right:17,top:3,bottom:3})
       }.direction(this.order()).width('100%').padding({left:16,right:16,bottom:24})
     }.direction(this.order()).width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off)
+      .initialOffset({yOffset:this.settingsOffset})
   }
   @Builder
   editor(placeholder: string) {

@@ -4,10 +4,14 @@ package app.vergeflow.mobile
 import android.app.Application
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.net.VpnService
+import android.os.Build
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -85,6 +89,16 @@ class FlowApp : Application() {
     }
     override fun onCreate() {
         super.onCreate()
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Recheck the committed per-app choice when Android signals it.
+            // The first configuration callback during startup can miss it.
+            // The receiver lives with this process and sync skips unchanged catalogs.
+            registerReceiver(object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    Translations.sync(this@FlowApp)
+                }
+            }, IntentFilter(Intent.ACTION_LOCALE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+        }
         Translations.sync(this, migrate = true)
         scope.launch {
             try {

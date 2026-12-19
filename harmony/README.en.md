@@ -91,6 +91,8 @@ A generic Linux ARM64 archive failed to start on the tested emulator. This proje
 
 ## Reproduce the tests
 
+On a phone emulator with Simplified Chinese as the system language, scroll Settings until Language is near the middle of the screen. Switch to Traditional Chinese and back. Check that the list stays in place and the heading, rows and tabs all update. Switch to Arabic and verify the mirrored layout. Select the system language and check that the original Chinese layout and scroll position return.
+
 Run `bash qa/test-native.sh` on an Apple silicon Mac to test the Rust parser, encrypted storage, errors, packet I/O and shared core.
 
 The separate app uses `app.vergeflow.probe`. Its disposable project lives at `../build/harmony/device-test`. Run `bash qa/build-device.sh` for offline checks of encryption, languages, routes, node selection and DNS. For TCP tests, start `python3 qa/device/fixture.py` in another terminal. It listens on loopback only. Target a dedicated emulator.

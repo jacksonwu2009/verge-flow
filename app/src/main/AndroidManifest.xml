@@ -22,7 +22,10 @@
         android:localeConfig="@xml/locales_config" tools:targetApi="33">
         <provider android:name=".QRImageProvider" android:authorities="app.vergeflow.mobile.qr"
             android:exported="false" android:grantUriPermissions="true"/>
+        <!-- Compose observes the catalog and layout direction. Keep the same
+             window while Android applies the per-app language. -->
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
+            android:configChanges="locale|layoutDirection"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

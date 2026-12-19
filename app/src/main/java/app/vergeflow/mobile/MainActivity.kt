@@ -65,8 +65,8 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // A locale change in Android Settings may recreate this Activity
-        // before the process receives the matching configuration callback.
+        // Sync before first composition. FlowApp keeps the catalog current
+        // as Android applies new locales to this same window.
         Translations.sync(this)
         enableEdgeToEdge()
         // The app already paints an opaque surface below the bottom inset.

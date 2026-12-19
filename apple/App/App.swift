@@ -62,7 +62,6 @@ enum FlowDestination: Hashable {
 
 struct RootView: View {
     @EnvironmentObject private var store: Store
-    @EnvironmentObject private var language: InterfaceLanguage
     @State private var path: [FlowDestination] = []
     @State private var barHeight: CGFloat = 72
 
@@ -76,8 +75,9 @@ struct RootView: View {
                 ProfilesScreen().tag(2)
                 SettingsScreen().tag(3)
             }
+            // Localized views observe the catalog. Keep the pager and its
+            // scroll positions alive when the language picker closes.
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .id(language.value.tag)
             .background(Color.flowBase.ignoresSafeArea())
             // The previous title labels the system back button for VoiceOver.
             // Keep it empty whenever a tab itself is on screen.
@@ -101,7 +101,6 @@ struct RootView: View {
         }
         .overlay(alignment:.bottom) {
             FlowTabs(selection:$store.page)
-                .id(language.value.tag)
                 .onGeometryChange(for:CGFloat.self) { $0.size.height } action: { barHeight = $0 }
         }
         .tint(.flow)

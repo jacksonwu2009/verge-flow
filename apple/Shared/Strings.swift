@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import Foundation
+import Observation
 
 /// Immutable snapshot shared by the UI, background work and the tunnel bridge.
 /// The extension reads the same signed resources from the containing app.
@@ -111,8 +112,28 @@ struct Catalog {
     }
 }
 
+// Every SwiftUI view that reads a translated label observes this snapshot.
+// Keep the lock for background readers, and notify observers outside the lock.
+@Observable private final class LiveCatalog {
+    private let lock = NSLock()
+    @ObservationIgnored private var stored: Catalog
+
+    init(_ catalog: Catalog) { stored = catalog }
+
+    var value: Catalog {
+        get {
+            access(keyPath: \.value)
+            return lock.withLock { stored }
+        }
+        set {
+            withMutation(keyPath: \.value) {
+                lock.withLock { stored = newValue }
+            }
+        }
+    }
+}
+
 enum Translations {
-    private static let lock = NSLock()
     static let key = "interface.language"
     static let defaults: UserDefaults = {
         #if targetEnvironment(simulator)
@@ -121,11 +142,8 @@ enum Translations {
         return UserDefaults(suiteName: Disk.group) ?? .standard
         #endif
     }()
-    private static var active = Catalog(choice: defaults.string(forKey:key) ?? "")
-    static var current: Catalog {
-        lock.lock(); defer { lock.unlock() }
-        return active
-    }
+    private static let active = LiveCatalog(Catalog(choice: defaults.string(forKey:key) ?? ""))
+    static var current: Catalog { active.value }
     static func select(_ tag: String) {
         guard tag.isEmpty || Catalog.names[tag] != nil else { return }
         defaults.set(tag, forKey:key)
@@ -134,8 +152,10 @@ enum Translations {
     static func refresh() {
         let choice = defaults.string(forKey:key) ?? ""
         let next = Catalog(choice: choice)
-        lock.lock(); defer { lock.unlock() }
-        active = next
+        let previous = current
+        if previous.choice != next.choice || previous.systemTag != next.systemTag || previous.tag != next.tag {
+            active.value = next
+        }
     }
 }
 func tr(_ key: String, _ args: Any...) -> String {
