@@ -62,6 +62,7 @@ class FlowApp : Application() {
     internal val openProfiles = Channel<Unit>(Channel.CONFLATED)
     internal val transition = Mutex()
     internal val switchingTo = MutableStateFlow("")
+    internal val refreshing = MutableStateFlow<SubscriptionRefresh?>(null)
     @Volatile internal var session: VpnSession? = null
     private val refreshLock = Mutex()
     private val stateLock = Mutex()
@@ -237,59 +238,88 @@ class FlowApp : Application() {
                 usage?.let { res.header(it) }.orEmpty(), res.header("profile-update-interval").orEmpty())
         }
     }
-    private suspend fun importConfig(name: String, url: String, data: ByteArray?, old: Profile? = null, auto: Boolean = false, modified: Profile? = null) =
-        refreshLock.withLock {
-            val src = if (data == null) fetch(url) else Source(data)
-            val r = request(config.value, modified ?: old).put("url", url).put("disposition", src.disposition)
-                .put("usage", src.usage).put("interval", src.interval)
-            val info = Core.run("inspect", r, src.body)
-            val interval = if (url.isEmpty()) 0L else old?.interval
-                ?: info.optLong("interval").let { if (it > 0) it.coerceIn(60, 43200) else 1440L }
-            val label = name.trim().ifBlank {
-                info.optString("name").substringAfterLast('/').substringBeforeLast('.').ifBlank {
-                    url.toHttpUrlOrNull()?.host ?: tr("local_name", config.value.profiles.size + 1)
-                }
-            }.take(60)
-            val id = old?.id ?: UUID.randomUUID().toString()
-            val rev = vault.write(src.body)
-            val p = Profile(id, rev, label, url, now(), interval, info.optLong("upload"), info.optLong("download"),
-                info.optLong("total"), info.optLong("expire"), info.optInt("nodes"), info.optInt("ruleCount"),
-                info.optInt("providers"), old?.selected.orEmpty(), modified?.extra ?: old?.extra.orEmpty())
-            try {
-                change { s ->
-                    if (old == null) s.copy(profiles = listOf(p) + s.profiles, active = s.active.ifEmpty { p.id })
-                    else {
-                        val existing = s.profiles.find { it.id == id }
-                        if (existing == null || existing.revision != old.revision || existing.extra != old.extra || existing.url != old.url)
-                            throw FlowIssue("changed")
-                        s.update(p.copy(name = if (auto) existing.name else label, selected = existing.selected, interval = modified?.interval ?: existing.interval))
-                    }
-                }
-            } catch (e: Throwable) { vault.delete(rev); throw e }
-            if (old != null) vault.delete(old.revision)
-            schedule()
-            val active = config.value.active == p.id
-            if (active && live.value.phase == Phase.Off) {
-                groups.value = info.groups()
-                delays.value = emptyMap()
-                live.value = Live()
+    private suspend fun importConfig(name: String, url: String, data: ByteArray?, old: Profile? = null,
+        modified: Profile? = null) = refreshLock.withLock {
+        tell(storeProfile(name, url, data, old, modified = modified).text)
+    }
+
+    // Called under refreshLock. Announce success only after the new index is durable.
+    private suspend fun storeProfile(name: String, url: String, data: ByteArray?, old: Profile?,
+        auto: Boolean = false, modified: Profile? = null): Notice {
+        val src = if (data == null) fetch(url) else Source(data)
+        currentCoroutineContext().ensureActive()
+        val r = request(config.value, modified ?: old).put("url", url).put("disposition", src.disposition)
+            .put("usage", src.usage).put("interval", src.interval)
+        val info = Core.run("inspect", r, src.body)
+        val interval = if (url.isEmpty()) 0L else old?.interval
+            ?: info.optLong("interval").let { if (it > 0) it.coerceIn(60, 43200) else 1440L }
+        val label = name.trim().ifBlank {
+            info.optString("name").substringAfterLast('/').substringBeforeLast('.').ifBlank {
+                url.toHttpUrlOrNull()?.host ?: tr("local_name", config.value.profiles.size + 1)
             }
-            val message = when {
-                old == null -> Notice("added")
-                active && live.value.phase != Phase.Off -> Notice("new_profile_reconnect")
-                else -> Notice("updated_profile")
+        }.take(60)
+        val id = old?.id ?: UUID.randomUUID().toString()
+        val rev = vault.write(src.body)
+        val p = Profile(id, rev, label, url, now(), interval, info.optLong("upload"), info.optLong("download"),
+            info.optLong("total"), info.optLong("expire"), info.optInt("nodes"), info.optInt("ruleCount"),
+            info.optInt("providers"), old?.selected.orEmpty(), modified?.extra ?: old?.extra.orEmpty())
+        try {
+            change { s ->
+                if (old == null) s.copy(profiles = listOf(p) + s.profiles, active = s.active.ifEmpty { p.id })
+                else s.replaceSource(old, p, auto, modified?.interval)
             }
-            record(message)
-            if (!auto) tell(message.text)
+        } catch (e: Throwable) { vault.delete(rev); throw e }
+        if (old != null) vault.delete(old.revision)
+        schedule()
+        val active = config.value.active == p.id
+        if (active && live.value.phase == Phase.Off) {
+            groups.value = info.groups()
+            delays.value = emptyMap()
+            live.value = Live()
         }
-    internal suspend fun refresh(p: Profile, auto: Boolean) {
-        try { importConfig(p.name, p.url, null, p, auto) }
-        catch (e: Exception) {
-            change { s -> s.profiles.firstOrNull { it.revision == p.revision }?.let { s.update(it.copy(failed = true)) } ?: s }
-            if (!auto) throw e
-            record(Notice("kept_profile"))
+        val message = when {
+            old == null -> Notice("added")
+            active && live.value.phase != Phase.Off -> Notice("new_profile_reconnect")
+            else -> Notice("updated_profile")
+        }
+        record(message)
+        return message
+    }
+
+    internal fun refreshSubscriptions(profileId: String?) {
+        if (refreshing.value != null) return
+        task {
+            val request = SubscriptionRefresh(profileId)
+            refreshing.value = request
+            try {
+                val targets = request.targets(config.value)
+                if (targets.size == 1) {
+                    refresh(targets.single(), auto = false)?.let { tell(it.text) }
+                } else {
+                    val summary = refreshBatch(targets, ::record) { refresh(it, auto = false) }
+                    tell(summary)
+                }
+            } finally { refreshing.value = null }
         }
     }
+    internal suspend fun refresh(p: Profile, auto: Boolean): Notice? = refreshLock.withLock {
+        // Manual and scheduled requests can queue behind one another. Validate
+        // the source here, so an old job cannot flag a newer successful update.
+        val current = config.value.refreshTarget(p, auto, now()) ?: return@withLock null
+        try {
+            storeProfile(current.name, current.url, null, current, auto)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            val reason = errorNotice(e)
+            change { it.refreshFailed(current, reason) }
+            if (!auto) throw e
+            record(reason)
+            null
+        }
+    }
+
     internal fun schedule() {
         runCatching {
             val scheduler = getSystemService(JobScheduler::class.java)

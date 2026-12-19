@@ -70,6 +70,13 @@ adb logcat -d -s FlowProbe:I
 
 The latest log line should include `vpn=true`, the node letter and `/load`. Change the operation to `hold` for a request that lasts about 10 seconds. Close that connection under **Live traffic** and check that another `load` succeeds. For per-app behavior, first exclude Flow QA, then include only Flow QA. Reconnect after each change. Expect `vpn=false` and `vpn=true` respectively for `direct`. Keep the emulator dedicated to these tests.
 
+### Android subscription refresh
+
+1. Add a local profile and import the static subscription from the table on a dedicated emulator. Select the subscription, connect the VPN and open Profiles. Note both card positions.
+2. Set `qa/version.txt` to `bad` and tap the toolbar refresh button. Verify that the saved profile, usage, selection and connection survive. Tap the failure badge to see the reason. With one subscription the app should show the error directly. A successful latency test against the local endpoint must leave the subscription error intact.
+3. Set the file to `2` and refresh from the card. Usage should change to 5.0 GB and the badge should disappear, including after relaunch. Repeat with the two refresh buttons in reverse order. Restore `1` afterwards.
+4. Compare the recording before, during and after each request. Slow requests should show progress inside the tapped button without inserting a row below the header. Both cards should stay in place when the number of content lines stays the same.
+
 ## iOS
 
 Create a clean iPhone simulator in Xcode. Find its UDID with `xcrun simctl list devices available`. Make sure it has no profiles, build the [simulator libraries](../README.en.md#command-line-build-for-apple-platforms) and start the loopback services.

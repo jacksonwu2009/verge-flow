@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import kotlinx.coroutines.delay
@@ -224,6 +225,24 @@ rules:
     }
 }
 
+@Composable internal fun RefreshButton(app: FlowApp, profile: Profile? = null) {
+    val pending by app.refreshing.collectAsStateWithLifecycle()
+    val active = pending != null && pending?.profileId == profile?.id
+    val label = if (profile == null) tr("update_all") else tr("update_item", profile.label)
+    val tint = if (profile == null) colors.onSurface else colors.primary
+    var showProgress by remember(active) { mutableStateOf(false) }
+    if (active) LaunchedEffect(Unit) {
+        delay(160)
+        showProgress = true
+    }
+    // Keep the original hit area and avoid flashing a spinner on quick updates.
+    IconButton(onClick = { app.refreshSubscriptions(profile?.id) }, enabled = pending == null,
+        modifier = Modifier.size(44.dp).semantics { contentDescription = label }) {
+        if (showProgress) CircularProgressIndicator(Modifier.size(21.dp), color = tint, strokeWidth = 2.dp)
+        else Glyph(Symbol.Refresh, tint)
+    }
+}
+
 @Composable internal fun ProfilesScreen(app: FlowApp, s: Settings, l: Live, add: () -> Unit, file: () -> Unit,
     scan: () -> Unit, share: (Profile) -> Unit) {
     val pending by app.switchingTo.collectAsStateWithLifecycle()
@@ -297,14 +316,20 @@ rules:
                             Space(8)
                             if (active) Tag(if (l.phase == Phase.On) tr("in_use") else tr("selected"))
                         }
-                        Gap(16)
+                        Gap(12)
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Match the tag's vertical padding so the larger count label
+                            // keeps the row height stable across font scales and retries.
                             Label(tr("nodes_count", p.nodes) + (if (p.providers > 0) " + " + tr("provider_count", p.providers) else "") + "  ·  " + tr("rule_count", p.rules),
-                                Modifier.weight(1f), colors.onSurface, 13)
-                            if (p.failed) Tag(tr("update_failed"), colors.error)
+                                Modifier.weight(1f).padding(vertical = 4.dp), colors.onSurface, 13)
+                            p.refreshError?.let { reason ->
+                                Box(Modifier.clickable { app.tell(reason.text) }) {
+                                    Tag(tr("update_failed"), colors.error)
+                                }
+                            }
                         }
                         if (p.total > 0) {
-                            Gap()
+                            Gap(8)
                             val progress = (p.usage.toDouble() / p.total).toFloat().coerceIn(0f, 1f)
                             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                                 color = if (progress > .9f) warn else colors.primary, trackColor = colors.surfaceContainer, drawStopIndicator = {})
@@ -326,7 +351,7 @@ rules:
                                 CompactLabel(tr(if (p.remote) "qr_share" else "node_share"), colors.primary, lines = 3)
                             }
                         } else Label(tr("imported") + "  " + dateText(p.updated), Modifier.weight(1f))
-                        if (p.remote) Tool(Symbol.Refresh, tr("update_item", p.label), colors.primary) { app.task("update_sub") { app.refresh(p, false) } }
+                        if (p.remote) RefreshButton(app, p)
                         Tool(Symbol.Edit, tr("edit_item", p.label), muted) { app.problem.value = null; edit = p }
                         Tool(Symbol.Delete, tr("delete_item", p.label), muted) { remove = p }
                     }

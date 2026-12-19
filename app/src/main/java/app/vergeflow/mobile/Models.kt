@@ -53,8 +53,9 @@ internal data class Profile(
     val id: String, val revision: String, val name: String, val url: String,
     val updated: Long, val interval: Long, val upload: Long, val download: Long,
     val total: Long, val expire: Long, val nodes: Int, val rules: Int, val providers: Int,
-    val selected: Map<String, String> = emptyMap(), val extra: String = "", val failed: Boolean = false
+    val selected: Map<String, String> = emptyMap(), val extra: String = "", val refreshError: Notice? = null
 ) {
+    val failed get() = refreshError != null
     val label get() = if (remote) name else Translations.current.localProfileLabel(name, nodes == 0 && providers == 0 && rules == 1)
     val usage get() = if (Long.MAX_VALUE - upload < download) Long.MAX_VALUE else upload + download
     val remote get() = url.isNotBlank()
@@ -64,13 +65,21 @@ internal data class Profile(
         "id" to id, "revision" to revision, "name" to name, "url" to url, "updated" to updated,
         "interval" to interval, "upload" to upload, "download" to download, "total" to total, "expire" to expire,
         "nodes" to nodes, "rules" to rules, "providers" to providers, "selected" to JSONObject(selected),
-        "extra" to extra, "failed" to failed
+        "extra" to extra, "failed" to failed,
+        // Store only the local message key and safe response metadata.
+        "failureKey" to refreshError?.key, "failureStatus" to refreshError?.number,
+        "failureCached" to refreshError?.cached
     )
     companion object {
         fun from(j: JSONObject) = Profile(j.getString("id"), j.getString("revision"), j.getString("name"), j.optString("url"),
             j.optLong("updated"), j.optLong("interval"), j.optLong("upload"), j.optLong("download"),
             j.optLong("total"), j.optLong("expire"), j.optInt("nodes"), j.optInt("rules"), j.optInt("providers"),
-            j.optJSONObject("selected").strings(), j.optString("extra"), j.optBoolean("failed"))
+            j.optJSONObject("selected").strings(), j.optString("extra"),
+            if (j.optBoolean("failed")) Notice(
+                j.optString("failureKey").ifBlank { "kept_profile" },
+                j.optInt("failureStatus").takeIf { it in 100..599 },
+                cached = j.optBoolean("failureCached")
+            ) else null)
     }
 }
 internal data class Settings(
@@ -81,6 +90,23 @@ internal data class Settings(
 ) {
     val profile: Profile? get() = profiles.find { it.id == active }
     fun update(p: Profile) = copy(profiles = profiles.map { if (it.id == p.id) p else it })
+    private fun matchingSource(p: Profile) = profiles.firstOrNull {
+        it.id == p.id && it.revision == p.revision && it.url == p.url && it.extra == p.extra
+    }
+    fun refreshTarget(p: Profile, auto: Boolean, time: Long): Profile? {
+        if (auto) return matchingSource(p)?.takeIf { it.due(time) }
+        return profiles.firstOrNull { it.id == p.id && it.remote && it.url == p.url }
+            ?: throw FlowIssue("changed")
+    }
+    fun refreshFailed(p: Profile, error: Notice): Settings {
+        val current = matchingSource(p) ?: return this
+        return update(current.copy(refreshError = error))
+    }
+    fun replaceSource(old: Profile, fresh: Profile, auto: Boolean, interval: Long?): Settings {
+        val current = matchingSource(old) ?: throw FlowIssue("changed")
+        return update(fresh.copy(id = current.id, name = if (auto) current.name else fresh.name,
+            selected = current.selected, interval = interval ?: current.interval, refreshError = null))
+    }
     fun toJson() = json("profiles" to JSONArray(profiles.map { it.toJson() }), "active" to active,
         "mode" to mode, "theme" to theme, "ipv6" to ipv6, "dns" to dns, "boot" to boot, "acl" to acl,
         "packages" to JSONArray(packages.sorted()), "testURL" to testURL, "closeOnChange" to closeOnChange)

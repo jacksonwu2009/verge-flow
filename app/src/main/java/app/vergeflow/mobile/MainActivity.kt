@@ -191,14 +191,7 @@ internal val tabs get() = listOf(tr("home") to Symbol.Home, tr("proxies") to Sym
                                     }
                                     1 -> if (s.profile != null) Tool(Symbol.Rule, tr("see_rules")) { detail = Detail.Rules }
                                     2 -> {
-                                        if (s.profiles.any { it.remote }) Tool(Symbol.Refresh, tr("update_all")) {
-                                            app.task("update_all") {
-                                                var n = 0
-                                                val remote = s.profiles.filter { it.remote }
-                                                remote.forEach { profile -> runCatching { app.refresh(profile, false) }.onSuccess { n++ } }
-                                                app.tell(tr("updated_count", n, remote.size))
-                                            }
-                                        }
+                                        if (s.profiles.any { it.remote }) RefreshButton(app)
                                         Tool(Symbol.Add, tr("add_profile"), colors.primary, add)
                                     }
                                     3 -> Tool(Symbol.Info, tr("about")) { detail = Detail.About }
