@@ -3,14 +3,24 @@ import { QRPanel } from '../ui/QRPanel'
 import { clearShares } from '../core/SubscriptionQR'
 import { Trend } from '../ui/Trend'
 import { common, ConfigurationConstant } from '@kit.AbilityKit'
+import { FrameCallback } from '@kit.ArkUI'
 import { SCOPES, appLimit, appList, validList } from '../core/Routing'
 import { i18n } from '@kit.LocalizationKit'
-import { window } from '@kit.ArkUI'
+import { KeyboardAvoidMode, window } from '@kit.ArkUI'
 import { pasteboard } from '@kit.BasicServicesKit'
 import { Store, EXAMPLE, Note } from '../core/Store'
-import { Profile, Policy, NodeInfo, Prefs, Request, TrafficEntry, FlowError, formatSize, site, stamp, clock, copyPrefs } from '../core/Models'
+import { Profile, Policy, NodeInfo, Prefs, Request, TrafficEntry, FlowError, formatSize, site, stamp, clock, copyPrefs, cardId } from '../core/Models'
 import { encode, decode } from '../core/Strings'
 import { TOPICS, MODES, THEMES, METHODS, COLORS, ICONS } from '../ui/Design'
+
+class AfterRender extends FrameCallback {
+  private done: () => void
+  constructor(done: () => void) {
+    super()
+    this.done = done
+  }
+  onIdle(): void { this.done() }
+}
 
 @Styles
 function panel() {
@@ -41,6 +51,7 @@ struct Index {
   @State private qrLink: string = ''
   @State private qrSelected: string = ''
   @State private foreground: boolean = true
+  @State private keyboardVisible: boolean = false
   private sharing?: Profile
   @State private privatePage: boolean = false
   @State private hoveredPage: number = -1
@@ -49,9 +60,21 @@ struct Index {
   private selectedFile?: Uint8Array
   private swiper: SwiperController = new SwiperController()
   private subScroll: Scroller = new Scroller()
+  private profilesScroll: Scroller = new Scroller()
+  private profilesOffset: number = 0
   private settingsScroll: Scroller = new Scroller()
   private settingsOffset: number = 0
   private stage?: window.Window
+  private privacyRevision: number = 0
+  private readonly keyboardChange = (height: number): void => {
+    this.keyboardVisible = height > 0
+  }
+
+  private hideTabsForSearch(): boolean {
+    // Only Proxies has a root input. An editor's closing keyboard must not
+    // briefly remove the tab bar and change the restored list's scroll limit.
+    return this.keyboardVisible && TOPICS[this.page] === 'proxies'
+  }
 
   private t(key: string,a: string = '',b: string = ''): string { return this.app.t(key,a,b) }
   private rtl(): boolean { return this.app.words.rtl }
@@ -80,13 +103,30 @@ struct Index {
     if (this.app.ready) { this.appearance(); this.localize() }
   }
   aboutToAppear(): void {
+    // Keep the header stationary and let the existing Scroll bring the
+    // caret into view, even when a multi-line editor grows above the IME.
+    const ui = this.getUIContext()
+    ui.setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE)
+    // Keep hardware keyboard navigation available. A docked IME already
+    // resizes the window, so let the list use the whole remaining area.
+    try {
+      const name = ui.getWindowName()
+      if (name) {
+        this.stage = window.findWindow(name)
+        this.stage.on('keyboardHeightChange', this.keyboardChange)
+      }
+    } catch (_) {}
     clearShares(this.ctx())
     this.initialize()
     this.app.visible(true)
   }
   onPageShow(): void { this.foreground=true; this.app.visible(true) }
   onPageHide(): void { this.foreground=false; this.app.visible(false) }
-  aboutToDisappear(): void { this.app.close(); this.protect(false) }
+  aboutToDisappear(): void {
+    try { this.stage?.off('keyboardHeightChange', this.keyboardChange) } catch (_) {}
+    this.app.close()
+    this.protect(false, true)
+  }
   private async showQR(profile?: Profile): Promise<void> {
     if (!this.app.ready || this.app.busy || this.qrOpen) { return }
     this.app.notice = ''
@@ -117,12 +157,21 @@ struct Index {
     if (this.page !== 0) { this.go(0); return true }
     return false
   }
-  private async protect(on: boolean): Promise<void> {
+  private async protect(on: boolean, disposing: boolean = false): Promise<void> {
+    if (!on && !this.privatePage && !disposing) { return }
+    const revision = ++this.privacyRevision
     this.privatePage = on
     try {
+      // Keep the outgoing frame private until the replacement is rendered.
+      // A new editor or QR panel invalidates any pending release.
+      if (!on && !disposing) {
+        await new Promise<void>(resolve => this.getUIContext().postFrameCallback(new AfterRender(resolve)))
+      }
       if (!this.stage) { this.stage = await window.getLastWindow(this.ctx()) }
-      if (this.privatePage === on) { await this.stage.setWindowPrivacyMode(on) }
-    } catch (_) { this.privatePage=false }
+      if (this.privacyRevision === revision) { await this.stage.setWindowPrivacyMode(on) }
+    } catch (_) {
+      if (this.privacyRevision === revision) { this.privatePage = false }
+    }
   }
   private back(): void {
     this.confirming = ''
@@ -148,12 +197,17 @@ struct Index {
     this.shown = 60
     this.swiper.changeIndex(n,false)
   }
-  private async open(screen: string, p?: Profile): Promise<void> {
-    if (this.app.busy) { return }
-    // Rebuild translated labels on return, restoring the list before its first frame.
-    if (TOPICS[this.page] === 'settings') {
+  // Details replace the Swiper. Restore the offset on its first layout, before it paints.
+  private rememberListPosition(): void {
+    if (TOPICS[this.page] === 'profiles') {
+      this.profilesOffset = Math.max(0, this.profilesScroll.currentOffset()?.yOffset ?? 0)
+    } else if (TOPICS[this.page] === 'settings') {
       this.settingsOffset = Math.max(0, this.settingsScroll.currentOffset()?.yOffset ?? 0)
     }
+  }
+  private async open(screen: string, p?: Profile): Promise<void> {
+    if (this.app.busy) { return }
+    this.rememberListPosition()
     this.query = ''
     this.shown = 60
     this.confirming = ''
@@ -177,6 +231,7 @@ struct Index {
   private add(method: number, p?: Profile): void {
     if (!this.app.ready || this.app.busy) { return }
     if (p && !this.app.off && p.id === this.app.current?.id) { this.app.inform('disconnect_first'); return }
+    this.rememberListPosition()
     this.back()
     this.method = method
     if (method===2) { this.protect(true) }
@@ -234,6 +289,7 @@ struct Index {
         body = encode(this.text)
       } else if (!this.address.trim()) { throw new FlowError('url_required') }
       await this.app.store(this.title,this.address.trim(),body,this.editing,this.method === 2 && this.text.trim() === EXAMPLE.trim())
+      if (!this.editing) { this.profilesOffset = 0 }
       this.back()
       this.page = 2
       this.groupName = ''
@@ -312,15 +368,17 @@ struct Index {
     this.confirming = ''
     await this.app.perform(async () => { await this.app.deleteProfile(p) })
   }
-  private async refreshAll(): Promise<void> {
-    await this.app.perform(async () => {
-      const list = this.app.prefs.profiles.filter((p: Profile) => !!p.url)
-      let good = 0
-      for (const p of list) {
-        try { await this.app.refresh(p); good++ } catch (err) { this.app.report(err as Error) }
+  @Builder
+  refreshTool(profile?: () => Profile) {
+    Row() {
+      if (this.app.refreshProgress === (profile ? cardId(profile()) : 'all')) {
+        LoadingProgress().width(21).height(21).color(COLORS.accent)
+      } else {
+        this.ico('refresh',21,profile ? 'b' : 'm')
       }
-      if (list.length > 1) { this.app.notice = this.t('updated_count',String(good),String(list.length)) }
-    })
+    }.width(42).height(44).justifyContent(FlexAlign.Center)
+      .accessibilityText(profile ? this.t('update_item',profile().name) : this.t('update_all'))
+      .focusable(true).onClick(() => { this.app.refreshSubscriptions(profile ? profile() : undefined) })
   }
   @Builder
   ico(key: string, size: number = 21, kind: string = 'm') {
@@ -420,7 +478,7 @@ struct Index {
             .maxLines(2).textOverflow({overflow:TextOverflow.Ellipsis})
         }
         if (this.page===2 && this.app.prefs.profiles.some((v:Profile)=>!!v.url)) {
-          this.tool('refresh',this.t('update_all'),() => { this.refreshAll() })
+          this.refreshTool()
         }
         if (this.page===0 || this.page===2) {
           this.tool('add',this.t('add_profile'),() => { this.add(0) },'b')
@@ -600,6 +658,7 @@ struct Index {
           .focusable(true).accessibilityText(this.t(item)).onClick(() => {this.go(index)})
       },(key:string) => key)
     }.direction(this.order()).width('100%').padding({left:4,right:4,top:2,bottom:2}).backgroundColor(COLORS.nav)
+      .visibility(this.hideTabsForSearch() ? Visibility.None : Visibility.Visible)
       .border({width:{top:0.5},color:COLORS.line})
       .onAreaChange((_old: Area, next: Area) => {this.navWidth = Number(next.width)})
       .gesture(PanGesture({direction: PanDirection.Horizontal, distance: 5})
@@ -664,9 +723,9 @@ struct Index {
     Row({space:4}) {
       this.headline(()=>this.policyLabel(this.shownGroup()))
       Row({space:6}) {
-        if (this.app.busy) { LoadingProgress().width(17).height(17).color(COLORS.accent) }
+        if (this.app.testing) { LoadingProgress().width(17).height(17).color(COLORS.accent) }
         else { this.ico('bolt',16,'b') }
-        Text(this.t(this.app.busy?'testing':'test')).fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLORS.accent)
+        Text(this.t(this.app.testing?'testing':'test')).fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLORS.accent)
       }.direction(this.order()).padding({left:13,right:13,top:9,bottom:9}).borderRadius(14).backgroundColor(COLORS.soft)
         .onClick(() => { this.app.perform(async () => { await this.app.test(this.shownGroup()) }) })
     }.direction(this.order()).width('100%')
@@ -703,77 +762,84 @@ struct Index {
     }.direction(this.order()).align(Alignment.Top).width('100%').height('100%').scrollBar(BarState.Off)
   }
   @Builder
-  profileCard(p: Profile) {
+  profileCard(p: () => Profile) {
     Column({space:8}) {
       Column({space:11}) {
         Row({space:10}) {
-          if (this.app.switchingTo === p.id || (p.id === this.app.prefs.selected && this.app.phase === 'connecting')) {
+          if (this.app.switchingTo === p().id || (p().id === this.app.prefs.selected && this.app.phase === 'connecting')) {
             Row() {
               LoadingProgress().width(20).height(20).color(COLORS.accent)
             }.width(36).height(36).justifyContent(FlexAlign.Center).accessibilityText(this.t('switching'))
           } else {
-            this.badge(p.url?'globe':'file')
+            this.badge(p().url?'globe':'file')
           }
           Column({space:4}) {
-            Text(this.app.words.profile(p.name,p.demo)).fontSize(17).fontWeight(FontWeight.Bold).fontColor(COLORS.fg)
+            Text(this.app.words.profile(p().name,p().demo)).fontSize(17).fontWeight(FontWeight.Bold).fontColor(COLORS.fg)
               .maxLines(2).textOverflow({overflow:TextOverflow.Ellipsis}).width('100%')
-            Text(p.url?this.t('remote')+'  ·  '+this.t('updated')+' '+stamp(p.updated):
-              this.app.shareable.includes(p.id)?this.t('local')+'  ·  '+this.t('imported')+' '+stamp(p.updated):this.t('local')).maxLines(2).fontSize(12).fontColor(COLORS.muted).width('100%')
+            Text(p().url?this.t('remote')+'  ·  '+this.t('updated')+' '+stamp(p().updated):
+              this.app.shareable.includes(p().id)?this.t('local')+'  ·  '+this.t('imported')+' '+stamp(p().updated):this.t('local')).maxLines(2).fontSize(12).fontColor(COLORS.muted).width('100%')
           }.direction(this.order()).layoutWeight(1)
           Text(this.t('selected')).fontSize(11).fontColor(COLORS.accent).backgroundColor(COLORS.soft)
             .padding({top:5,bottom:5,left:9,right:9}).borderRadius(9).constraintSize({maxWidth:'34%'})
-            .visibility(p.id === this.app.prefs.selected ? Visibility.Visible : Visibility.Hidden)
+            .visibility(p().id === this.app.prefs.selected ? Visibility.Visible : Visibility.Hidden)
         }.direction(this.order()).width('100%')
-        Text(this.t('nodes_count',String(p.nodes))+'  ·  '+this.t('rule_count',String(p.rules))+
-          (p.providers>0?'  ·  '+this.t('provider_count',String(p.providers)):'')).fontSize(13).fontColor(COLORS.fg).width('100%')
-        if (p.total > 0) {
-          Progress({value:Math.min(100,100*p.used/p.total),total:100,type:ProgressType.Linear})
+        Row({space:6}) {
+          Text(this.t('nodes_count',String(p().nodes))+'  ·  '+this.t('rule_count',String(p().rules))+
+            (p().providers>0?'  ·  '+this.t('provider_count',String(p().providers)):'')).fontSize(13).fontColor(COLORS.fg).layoutWeight(1)
+          if (p().url) {
+            Text(this.t('update_failed')).fontSize(11).fontColor(COLORS.danger)
+              .padding({top:5,bottom:5,left:9,right:9}).borderRadius(9).backgroundColor(COLORS.tone)
+              .constraintSize({maxWidth:'38%'}).maxLines(2).textOverflow({overflow:TextOverflow.Ellipsis})
+              .visibility(p().failureKey ? Visibility.Visible : Visibility.Hidden)
+              .focusable(true).onClick(() => { this.app.showFailure(p()) })
+          }
+        }.direction(this.order()).width('100%')
+        if (p().total > 0) {
+          Progress({value:Math.min(100,100*p().used/p().total),total:100,type:ProgressType.Linear})
             .color(COLORS.accent).backgroundColor(COLORS.line).style({strokeWidth:5}).width('100%')
           Row() {
-            Text(formatSize(p.used)+' / '+formatSize(p.total)).fontColor(COLORS.muted).fontSize(12).direction(Direction.Ltr)
+            Text(formatSize(p().used)+' / '+formatSize(p().total)).fontColor(COLORS.muted).fontSize(12).direction(Direction.Ltr)
             Blank()
-            Text(Math.round(100*p.used/p.total)+'%').fontColor(COLORS.muted).fontSize(12)
+            Text(Math.round(100*p().used/p().total)+'%').fontColor(COLORS.muted).fontSize(12)
           }.direction(this.order()).width('100%')
         }
-        if (p.expires > 0) {
-          Text(stamp(p.expires*1000)+'  '+this.t('expires')).fontSize(12).width('100%')
-            .fontColor(p.expires*1000<Date.now()?COLORS.danger:COLORS.muted)
+        if (p().expires > 0) {
+          Text(stamp(p().expires*1000)+'  '+this.t('expires')).fontSize(12).width('100%')
+            .fontColor(p().expires*1000<Date.now()?COLORS.danger:COLORS.muted)
         }
-      }.direction(this.order()).width('100%').onClick(() => { if (p.id!==this.app.prefs.selected) {
-        this.app.perform(async () => { await this.app.selectProfile(p);this.groupName='' })
+      }.direction(this.order()).width('100%').onClick(() => { if (p().id!==this.app.prefs.selected) {
+        this.app.perform(async () => { await this.app.selectProfile(p());this.groupName='' })
       }})
       this.divider()
-      if (this.confirming===p.id) {
-        this.hint(this.t('delete_warning',this.app.words.profile(p.name,p.demo)))
+      if (this.confirming===p().id) {
+        this.hint(this.t('delete_warning',this.app.words.profile(p().name,p().demo)))
         Row({space:6}) {
           Text(this.t('cancel')).fontColor(COLORS.muted).fontSize(15).padding(12).onClick(() => {this.confirming=''})
           Text(this.t('delete')).fontColor(COLORS.danger).fontWeight(FontWeight.Bold).fontSize(15).padding(12)
-            .onClick(() => { this.deleteItem(p) })
+            .onClick(() => { this.deleteItem(p()) })
         }.direction(this.order()).justifyContent(FlexAlign.End).width('100%')
       } else {
         Row() {
-          if (p.url || this.app.shareable.includes(p.id)) {
+          if (p().url || this.app.shareable.includes(p().id)) {
             Row({space:5}) {
               this.ico('qr',18,'b')
-              Text(this.t(p.url?'qr_share':'node_share')).fontColor(COLORS.accent).fontSize(14).fontWeight(FontWeight.Medium)
+              Text(this.t(p().url?'qr_share':'node_share')).fontColor(COLORS.accent).fontSize(14).fontWeight(FontWeight.Medium)
                 .maxLines(3).textOverflow({overflow:TextOverflow.Ellipsis}).layoutWeight(1)
             }.direction(this.order()).layoutWeight(1).constraintSize({minHeight:44}).focusable(true)
-              .accessibilityText(this.t(p.url?'qr_share':'node_share')).onClick(() => { this.showQR(p) })
+              .accessibilityText(this.t(p().url?'qr_share':'node_share')).onClick(() => { this.showQR(p()) })
           } else {
-            Text(this.t('imported')+'  '+stamp(p.updated)).fontSize(12).fontColor(COLORS.muted).layoutWeight(1)
+            Text(this.t('imported')+'  '+stamp(p().updated)).fontSize(12).fontColor(COLORS.muted).layoutWeight(1)
           }
-          if (p.url) {
-            this.tool('refresh',this.t('update_sub'),() => {
-              this.app.perform(async () => {await this.app.refresh(p)})
-            },'b')
+          if (p().url) {
+            this.refreshTool(p)
           }
-          this.tool('mode',this.t('edit_rules'),() => {this.open('edit_rules',p)})
-          this.tool('edit',this.t('edit_profile'),() => {this.add(p.url?0:2,p)})
-          this.tool('trash',this.t('delete_profile'),() => {this.confirming=p.id})
+          this.tool('mode',this.t('edit_rules'),() => {this.open('edit_rules',p())})
+          this.tool('edit',this.t('edit_profile'),() => {this.add(p().url?0:2,p())})
+          this.tool('trash',this.t('delete_profile'),() => {this.confirming=p().id})
         }.direction(this.order()).width('100%')
       }
     }.direction(this.order()).panel().padding({left:16,right:13,top:17,bottom:7})
-      .border({width:1.4,radius:22,color:p.id===this.app.prefs.selected?COLORS.accent:Color.Transparent})
+      .border({width:1.4,radius:22,color:p().id===this.app.prefs.selected?COLORS.accent:Color.Transparent})
   }
   @Builder
   profileAction(icon:string,name:string,action:()=>void) {
@@ -786,7 +852,7 @@ struct Index {
   }
   @Builder
   profiles() {
-    Scroll() {
+    Scroll(this.profilesScroll) {
       Column({space:13}) {
         Row({space:11}) {
           this.profileAction('link',this.t('subscribe'),() => {this.add(0)})
@@ -797,12 +863,15 @@ struct Index {
           this.empty('profiles',this.t('no_profiles'),this.t('import_hint'),this.t('add_profile'),() => {this.add(2)})
         } else {
           this.smallTitle(()=>this.t('profiles_count',String(this.app.prefs.profiles.length)))
-          ForEach(this.app.prefs.profiles,(p: Profile) => {
-            this.profileCard(p)
-          },(p: Profile) => p.id+'@'+p.updated+'@'+p.rules+'@'+p.name+'@'+this.app.words.lang)
+          // The builder must read the latest row on every update. Capturing the
+          // original value would leave both the badges and the tap handlers stale.
+          ForEach(this.app.prefs.profiles,(p: Profile,index:number) => {
+            this.profileCard(() => this.app.prefs.profiles[index] ?? p)
+          },(p: Profile,index:number) => cardId(p)+'@'+index+'@'+this.app.words.lang)
         }
       }.direction(this.order()).padding({left:16,right:16,top:4,bottom:28}).width('100%')
     }.direction(this.order()).width('100%').height('100%').align(Alignment.Top).scrollBar(BarState.Off)
+      .initialOffset({yOffset:this.profilesOffset})
   }
   @Builder
   setting(icon:string,name:string,detail:()=>string,action:()=>void) {
@@ -886,7 +955,9 @@ struct Index {
   @Builder
   editor(placeholder: string) {
     TextArea({text:this.text,placeholder:placeholder}).backgroundColor(COLORS.tone).borderRadius(15).fontFamily('monospace')
-      .height(209).fontSize(14).fontColor(COLORS.fg).placeholderColor(COLORS.muted).direction(Direction.Ltr)
+      // Reserve space for the import tabs without resizing the field on focus.
+      .height(this.screen==='add_profile' ? 176 : 209)
+      .fontSize(14).fontColor(COLORS.fg).placeholderColor(COLORS.muted).direction(Direction.Ltr)
       .caretColor(COLORS.accent).padding(15).onChange((s:string) => { this.text=s;this.issue='' })
   }
   @Builder
@@ -958,8 +1029,6 @@ struct Index {
       }
       this.smallTitle(()=>this.t('optional_name'))
       this.field(this.t('optional_name'),()=>this.title,(s:string) => {this.title=s})
-      if (this.issue) { Text(this.issue).fontColor(COLORS.danger).fontSize(14).width('100%').lineHeight(21) }
-      this.primary(this.t(this.editing?'save':'import_profile'),() => {this.submit()})
     }.direction(this.order()).panel()
   }
   private langs(): string[] {
@@ -1013,7 +1082,6 @@ struct Index {
       if (!this.app.off) {
         Text(this.t('disconnect_first')).fontSize(14).fontColor(COLORS.danger).width('100%')
       }
-      this.primary(this.t('save_settings'),()=>{this.change('per_app')})
     }.direction(this.order()).panel()
   }
   @Builder
@@ -1022,6 +1090,26 @@ struct Index {
       if (this.screen==='edit_rules') {
         this.hint(this.t('priority_info'))
         this.editor('DOMAIN-SUFFIX,example.org,DIRECT')
+      } else {
+        this.hint(this.t(this.screen==='dns_server'?'dns_help':'test_help'))
+        this.field(this.t('leave_empty'),()=>this.text,(v:string) => {this.text=v})
+        this.actionText(this.t('reset'),() => {this.text=''})
+      }
+    }.direction(this.order()).panel()
+  }
+  private hasFormAction(): boolean {
+    return this.screen==='add_profile' || this.screen==='edit_profile' || this.screen==='per_app' ||
+      this.screen==='edit_rules' || this.screen==='dns_server' || this.screen==='test_address'
+  }
+  @Builder
+  formAction() {
+    Column({space:8}) {
+      if (this.screen==='add_profile' || this.screen==='edit_profile') {
+        if (this.issue) { Text(this.issue).fontColor(COLORS.danger).fontSize(14).width('100%').lineHeight(21) }
+        this.primary(this.t(this.editing?'save':'import_profile'),() => {this.submit()})
+      } else if (this.screen==='per_app') {
+        this.primary(this.t('save_settings'),()=>{this.change('per_app')})
+      } else if (this.screen==='edit_rules') {
         this.primary(this.t('save'),() => {
           if (this.editing) {
             const p = this.editing
@@ -1029,12 +1117,9 @@ struct Index {
           }
         })
       } else {
-        this.hint(this.t(this.screen==='dns_server'?'dns_help':'test_help'))
-        this.field(this.t('leave_empty'),()=>this.text,(v:string) => {this.text=v})
         this.primary(this.t('save'),() => {this.change(this.screen,this.text)})
-        this.actionText(this.t('reset'),() => {this.text=''})
       }
-    }.direction(this.order()).panel()
+    }.direction(this.order()).width('100%').padding({left:16,right:16,top:8,bottom:12})
   }
   private visibleRules(): string[] {
     const q=this.query.toLowerCase().trim()
@@ -1138,8 +1223,10 @@ struct Index {
         else if (this.screen==='connections') { this.connectionList() }
         else if (this.screen==='about') { this.about() }
         else { this.preferenceForm() }
-      }.direction(this.order()).width('100%').padding({left:16,right:16,top:4,bottom:42})
+      }.direction(this.order()).width('100%').padding({left:16,right:16,top:4,bottom:this.hasFormAction()?8:42})
     }.direction(this.order()).width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
+    // Only the fields scroll. Keep the action reachable as the IME resizes the page.
+    if (this.hasFormAction()) { this.formAction() }
   }
   build() {
     Stack({alignContent:Alignment.Bottom}) {
@@ -1176,7 +1263,8 @@ struct Index {
       if (this.app.notice && this.app.ready && !this.qrOpen) {
         Text(this.app.notice).fontSize(14).lineHeight(21).fontColor(Color.White).maxLines(5)
           .textOverflow({overflow:TextOverflow.Ellipsis}).padding({left:16,right:16,top:12,bottom:12})
-          .backgroundColor('#EC1F2D4B').borderRadius(15).margin({bottom:this.screen?18:82})
+          .backgroundColor('#EC1F2D4B').borderRadius(15)
+          .margin({bottom:this.hasFormAction() || (!this.screen && !this.hideTabsForSearch()) ? 82 : 18})
           .constraintSize({maxWidth:'91%'}).onClick(() => {this.app.notice=''})
       }
     }.width('100%').height('100%').backgroundColor(COLORS.canvas).direction(this.rtl()?Direction.Rtl:Direction.Ltr)

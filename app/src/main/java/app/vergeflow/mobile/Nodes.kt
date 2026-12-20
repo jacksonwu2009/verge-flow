@@ -46,51 +46,58 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
             EmptyState(Symbol.Nodes, tr("no_groups"), tr("check_groups"), tr("manage_profiles"), profiles)
             return@Column
         }
-        if (options.size > 1) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(options, key = { it.name }) { opt ->
-                    val selected = group.name == opt.name
-                    Title(opt.label,
-                        Modifier.widthIn(max = 220.dp).clip(CircleShape)
-                            .background(if (selected) colors.primary else colors.surface)
-                            .clickable { chosen = opt.name; query = "" }
-                            .padding(horizontal = 16.dp, vertical = 10.dp), size = 14,
-                        color = if (selected) colors.onPrimary else colors.onSurface)
+        val results = rememberLazyListState()
+        CollapsibleSearchHeader(220.dp) {
+            if (options.size > 1) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(options, key = { it.name }) { opt ->
+                        val selected = group.name == opt.name
+                        Title(opt.label,
+                            Modifier.widthIn(max = 220.dp).clip(CircleShape)
+                                .background(if (selected) colors.primary else colors.surface)
+                                .clickable { chosen = opt.name; query = ""; results.requestScrollToItem(0) }
+                                .padding(horizontal = 16.dp, vertical = 10.dp), size = 14,
+                            color = if (selected) colors.onPrimary else colors.onSurface)
+                    }
+                }
+                Gap()
+            }
+        }
+        CollapsibleSearchHeader(302.dp) {
+            Panel(inset = 15) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Label(tr("options", typeName(group.type), group.nodes.size))
+                        Gap(3)
+                        Title(group.activeLabel.ifBlank { tr("waiting") })
+                    }
+                    Space(6)
+                    FilledTonalButton(onClick = { app.test(group.name) }, enabled = testing.isBlank() && group.nodes.isNotEmpty(),
+                        shape = RoundedCornerShape(13.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                        if (testing.isNotBlank()) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                        else Glyph(Symbol.Test, colors.primary, 18)
+                        Space(5); Title(if (testing.isBlank()) tr("test") else tr("testing"), size = 13, color = colors.primary)
+                    }
+                }
+                if (s.mode == "direct" || !group.manual || s.mode == "global" && group.name != "GLOBAL") {
+                    Gap(7)
+                    Label(when {
+                        s.mode == "direct" -> tr("direct_note")
+                        !group.manual -> tr("auto_note")
+                        else -> tr("global_note")
+                    }, size = 12)
                 }
             }
             Gap()
         }
-        Panel(inset = 15) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Label(tr("options", typeName(group.type), group.nodes.size))
-                    Gap(3)
-                    Title(group.activeLabel.ifBlank { tr("waiting") })
-                }
-                Space(6)
-                FilledTonalButton(onClick = { app.test(group.name) }, enabled = testing.isBlank() && group.nodes.isNotEmpty(),
-                    shape = RoundedCornerShape(13.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                    if (testing.isNotBlank()) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
-                    else Glyph(Symbol.Test, colors.primary, 18)
-                    Space(5); Title(if (testing.isBlank()) tr("test") else tr("testing"), size = 13, color = colors.primary)
-                }
-            }
-            if (s.mode == "direct" || !group.manual || s.mode == "global" && group.name != "GLOBAL") {
-                Gap(7)
-                Label(when {
-                    s.mode == "direct" -> tr("direct_note")
-                    !group.manual -> tr("auto_note")
-                    else -> tr("global_note")
-                }, size = 12)
-            }
-        }
-        Gap()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { SearchBox(query, tr("search_proxy")) { query = it } }
+            Box(Modifier.weight(1f)) {
+                SearchBox(query, tr("search_proxy")) { query = it; results.requestScrollToItem(0) }
+            }
             Space(8)
             Box(Modifier.size(51.dp).clip(RoundedCornerShape(16.dp))
                 .background(if (sorted) colors.primaryContainer else colors.surface)
-                .clickable { sorted = !sorted }, contentAlignment = Alignment.Center) {
+                .clickable { sorted = !sorted; results.requestScrollToItem(0) }, contentAlignment = Alignment.Center) {
                 Glyph(Symbol.Sort, if (sorted) colors.primary else muted, 22, if (sorted) tr("original_order") else tr("sort_latency"))
             }
         }
@@ -101,12 +108,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
                 it.label.matchesLabel(query) || it.type.contains(query, true) || typeName(it.type).contains(query, true) }
             if (sorted) base.sortedBy { delayFor(it).takeIf { d -> d > 0 } ?: Int.MAX_VALUE } else base
         }
-        if (list.isEmpty()) {
-            val unloaded = query.isEmpty() && l.phase != Phase.On && s.profile!!.providers > 0
-            EmptyState(Symbol.Nodes, if (unloaded) tr("providers") else tr("no_match_proxy"),
-                if (unloaded) tr("fetch_proxies") else tr("retry_search"))
-        } else key(group.name, sorted, query) {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 22.dp)) {
+        LazyColumn(state = results, verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 22.dp)) {
+            if (list.isEmpty()) item {
+                if (query.isEmpty() && l.phase != Phase.On && s.profile!!.providers > 0) {
+                    EmptyState(Symbol.Nodes, tr("providers"), tr("fetch_proxies"))
+                } else Panel(inset = 16) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BoxIcon(Symbol.Nodes, size = 36)
+                        Space()
+                        Column(Modifier.weight(1f)) {
+                            Title(tr("no_match_proxy"), size = 15, lines = 2)
+                            Gap(3)
+                            Label(tr("retry_search"), lines = 3)
+                        }
+                    }
+                }
+            } else {
                 itemsIndexed(list, key = { i, n -> "$i-${n.name}" }) { _, node ->
                     val selected = node.name == group.now
                     val delay = delayFor(node)

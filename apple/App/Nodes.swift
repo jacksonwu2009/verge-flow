@@ -70,6 +70,7 @@ struct NodesScreen: View {
                 }.panel(15)
                 HStack(spacing:8) {
                     SearchBox(prompt: tr("search_proxy"), query: $search)
+                        .accessibilityIdentifier("proxy-search")
                     Button { sorted.toggle() } label: {
                         Image(systemName:"arrow.up.arrow.down").frame(width:46,height:46)
                             .foregroundStyle(sorted ? Color.flow : Color.muted)
@@ -78,8 +79,16 @@ struct NodesScreen: View {
                 }
                 ScrollView {
                     let list = shown(group)
-                    if list.isEmpty {
-                        Blank(symbol:"network", title:tr("no_proxies"), hint: group.items.isEmpty ? tr("fetch_proxies") : tr("retry_search"))
+                    if group.items.isEmpty {
+                        Blank(symbol:"network", title:tr("no_proxies"), hint:tr("fetch_proxies"))
+                    } else if list.isEmpty {
+                        HStack(spacing:12) {
+                            SymbolTile(symbol:"network",size:36)
+                            VStack(alignment:.leading,spacing:4) {
+                                Text(tr("no_match_proxy")).titleText(15)
+                                Text(tr("retry_search")).caption(13)
+                            }
+                        }.panel(16)
                     }
                     LazyVStack(spacing:9) {
                         ForEach(Array(list.enumerated()), id: \.offset) { _, node in

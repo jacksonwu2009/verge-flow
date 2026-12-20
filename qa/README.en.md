@@ -70,6 +70,16 @@ adb logcat -d -s FlowProbe:I
 
 The latest log line should include `vpn=true`, the node letter and `/load`. Change the operation to `hold` for a request that lasts about 10 seconds. Close that connection under **Live traffic** and check that another `load` succeeds. For per-app behavior, first exclude Flow QA, then include only Flow QA. Reconnect after each change. Expect `vpn=false` and `vpn=true` respectively for `direct`. Keep the emulator dedicated to these tests.
 
+### Android keyboard and search
+
+Use a portrait Android 16 test emulator in Simplified Chinese with a docked software keyboard. Start the loopback server above, import and select `http://10.0.2.2:18080/sub-keyboard`, and set `ANDROID_SERIAL` and a temporary directory for `FLOW_QA_OUT`. From the home screen run `python3 qa/input-android.py`. It checks the list edge against the keyboard when opening, filtering and clearing search, then verifies the name field and import action. Repeat with a larger font on a shorter screen.
+
+### Cancelling an Android editor
+
+The input test also types a disposable value under **Text → Profile content** and closes the editor with the keyboard open. The profile name should remain in the import form. Reopening the editor should show an empty field. Back should dismiss only the current dialog.
+
+Record the screen with system animations enabled. Dismiss the import form with the close button, a tap outside, and Back. Check frame by frame that the panel and dimming disappear together and the list stays in place. The protected editor may appear black in the recording. Closing it should reveal the masked form directly. Use only synthetic data for recordings.
+
 ### Android subscription refresh
 
 1. Add a local profile and import the static subscription from the table on a dedicated emulator. Select the subscription, connect the VPN and open Profiles. Note both card positions.
@@ -77,7 +87,25 @@ The latest log line should include `vpn=true`, the node letter and `/load`. Chan
 3. Set the file to `2` and refresh from the card. Usage should change to 5.0 GB and the badge should disappear, including after relaunch. Repeat with the two refresh buttons in reverse order. Restore `1` afterwards.
 4. Compare the recording before, during and after each request. Slow requests should show progress inside the tapped button without inserting a row below the header. Both cards should stay in place when the number of content lines stays the same.
 
+## HarmonyOS
+
+Install the main app on a dedicated emulator. Start the loopback service above. Set `DEVICE` to its ID from `hdc list targets` and run `hdc -t "$DEVICE" rport tcp:18080 tcp:18080`. Leave the VPN disconnected.
+
+1. Import `http://127.0.0.1:18080/sub-keyboard-harmony` and search for `0` in Proxies. The list should reach the software keyboard. Dismiss it and check that the tabs return and the query stays intact. In the profile forms, check that the caret and action remain visible while editing the URL, text, name and priority rules.
+2. Import `http://127.0.0.1:18080/sub-retry/harmony-1`. Refresh that card and relaunch. Check that you can still view HTTP 503. Retry and check that usage changes from 3 GB to 5 GB and the failure badge clears. Refresh all twice. Expect 1/2 and then 2/2 successes, with the cards in the same positions. Choose a new suffix for each test run.
+3. Remove the test mapping with `hdc -t "$DEVICE" fport rm tcp:18080 tcp:18080`.
+
+### Cancelling a HarmonyOS editor
+
+1. Import enough direct-only examples to fill more than one screen. Scroll to the bottom and note the last card's position. Open the add form, the card editor and priority rules in turn. Cancel each with the top back arrow and repeat with system Back.
+2. Open the add form again, focus the name and tap the back arrow with the keyboard open. Check the recording frame by frame. The cards should appear in their original positions as soon as the list returns and stay there as the keyboard closes.
+3. Using only sample data, record closing the local profile editor. The protected black frames should transition directly to the list without revealing the editor contents. Finally, import another example from the toolbar and verify that the new card is visible at the top.
+
 ## iOS
+
+Run `FlowUITests/testRefreshRecovery` on a fresh simulator with the loopback server. Each `/sub-retry/` address returns a valid profile, HTTP 503, updated content, an invalid document and a recovered profile in sequence. This covers error persistence across launches, individual retries, bulk retries and partial success.
+
+With the software keyboard on, run `FlowUITests/testSubscriptionKeyboard` to check masking, editing after reveal and the import button position. The test cancels with the keyboard open, checks that the keyboard and sheet close, verifies that Profiles stays selected and the toolbar add button works, then reopens the sheet to check for discarded input. With a sample profile, record both tapping Cancel and swiping down. Check for smooth dimming and stable card positions frame by frame.
 
 Create a clean iPhone simulator in Xcode. Find its UDID with `xcrun simctl list devices available`. Make sure it has no profiles, build the [simulator libraries](../README.en.md#command-line-build-for-apple-platforms) and start the loopback services.
 

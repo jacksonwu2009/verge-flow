@@ -135,7 +135,7 @@ internal val tabs get() = listOf(tr("home") to Symbol.Home, tr("proxies") to Sym
     val add = { app.problem.value = null; app.dialog.value = ImportDraft() }
     LaunchedEffect(Translations.current.tag) { app.messages.collectLatest { snack.showSnackbar(it, duration = SnackbarDuration.Short) } }
     LaunchedEffect(dialog) { if (dialog != null) { qr = null; detail = null } }
-    SideEffect {
+    LaunchedEffect(view, dark) {
         val window = (view.context as Activity).window
         WindowCompat.getInsetsController(window, view).let {
             it.isAppearanceLightStatusBars = !dark
@@ -148,7 +148,10 @@ internal val tabs get() = listOf(tr("home") to Symbol.Home, tr("proxies") to Sym
             contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             bottomBar = { if (detail == null) FlowNav(pager.currentPage, navigate) }
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
+            // The keyboard covers the bottom tabs. Reserve the greater of the
+            // two heights instead of subtracting both from the search results.
+            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+                contentAlignment = Alignment.TopCenter) {
                 val current = detail
                 if (current != null) {
                     // A full-width row on a detail page can otherwise read
@@ -160,7 +163,7 @@ internal val tabs get() = listOf(tr("home") to Symbol.Home, tr("proxies") to Sym
                             Tool(Symbol.Back, tr("back")) { detail = null }
                             Space(4); Title(current.label, Modifier.weight(1f), size = 21, lines = 2)
                         }
-                        ProgressLabel(busy)
+                        if (busyKey == "reading" && dialog == null) ProgressLabel(busy)
                         if (ready) when (current) {
                             Detail.Rules -> RulesScreen(app, s, l)
                             Detail.Events -> EventsScreen(app, l)
@@ -197,7 +200,9 @@ internal val tabs get() = listOf(tr("home") to Symbol.Home, tr("proxies") to Sym
                                     3 -> Tool(Symbol.Info, tr("about")) { detail = Detail.About }
                                 }
                             }
-                            ProgressLabel(busy)
+                            // Editors already show their own busy state. Do not
+                            // move the page underneath them while saving.
+                            if (busyKey == "reading" && dialog == null) ProgressLabel(busy)
                             when (page) {
                                 0 -> HomeScreen(s, l, groups, {
                                     when (l.phase) {

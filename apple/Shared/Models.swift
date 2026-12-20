@@ -106,7 +106,17 @@ struct Profile: Codable, Identifiable, Equatable {
     var ruleCount = 0
     var selected: [String:String] = [:]
     var extra = ""
+    // Older indexes have just the flag. Store a localized key and numbers
+    // for new failures, never a transport error string or a subscription URL.
     var failed = false
+    var refreshFailure: Notice?
+    var refreshError: Notice? {
+        remote && failed ? (refreshFailure ?? Notice("kept_profile")) : nil
+    }
+    mutating func setRefreshError(_ reason: Notice?) {
+        failed = reason != nil
+        refreshFailure = reason
+    }
     var remote: Bool { !url.isEmpty }
     var label: String {
         remote ? name : Translations.current.localProfileLabel(name, demo:nodes == 0 && providers == 0 && ruleCount == 1)

@@ -145,7 +145,7 @@ internal fun aclLabel(s: Settings) = when (s.acl) {
         }
     }
     when (dialog) {
-        "theme" -> Editor(tr("appearance"), { dialog = "" }) {
+        "theme" -> Editor(tr("appearance"), { dialog = "" }, centered = true) {
             Segments(listOf("system" to tr("system"), "light" to tr("light"), "dark" to tr("dark")), s.theme) { v ->
                 app.task { app.change { it.copy(theme = v) } }; dialog = ""
             }
@@ -204,14 +204,16 @@ private data class Installed(val packageId: String, val label: String)
         selected = selected.intersect(packages.orEmpty().map { it.packageId }.toSet())
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        Segments(listOf("all" to tr("all_apps"), "include" to tr("only_selected"), "exclude" to tr("bypass_selected")), mode) { mode = it }
-        Gap(10)
-        Label(when (mode) {
-            "include" -> tr("include_note")
-            "exclude" -> tr("exclude_note")
-            else -> tr("all_note")
-        } + " " + tr("reconnect"), lines = 4, size = 13)
-        Gap()
+        CollapsibleSearchHeader(if (mode == "all") 0.dp else 444.dp) {
+            Segments(listOf("all" to tr("all_apps"), "include" to tr("only_selected"), "exclude" to tr("bypass_selected")), mode) { mode = it }
+            Gap(10)
+            Label(when (mode) {
+                "include" -> tr("include_note")
+                "exclude" -> tr("exclude_note")
+                else -> tr("all_note")
+            } + " " + tr("reconnect"), lines = 4, size = 13)
+            Gap()
+        }
         if (mode != "all") {
             SearchBox(filter, tr("search_apps")) { filter = it }
             Row(verticalAlignment = Alignment.CenterVertically) {

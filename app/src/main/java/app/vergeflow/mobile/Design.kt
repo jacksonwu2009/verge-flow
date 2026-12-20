@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package app.vergeflow.mobile
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.ui.text.AnnotatedString
@@ -24,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
@@ -228,10 +234,24 @@ private data class LabelScale(val largest: Int, val smallest: Int) : TextAutoSiz
         }
     }
 }
+// On short windows, make room for the search field and at least one result.
+// Keep the field itself outside the animation to retain the input session.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun CollapsibleSearchHeader(minHeight: Dp, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        AnimatedVisibility(
+            visible = !WindowInsets.isImeVisible || maxHeight >= minHeight,
+            enter = expandVertically(tween(150), expandFrom = Alignment.Top),
+            exit = shrinkVertically(tween(150), shrinkTowards = Alignment.Top)
+        ) { Column(content = content) }
+    }
+}
+
 @Composable internal fun SearchBox(value: String, placeholder: String, change: (String) -> Unit) {
     OutlinedTextField(value, change, modifier = Modifier.fillMaxWidth(), leadingIcon = { Glyph(Symbol.Search, muted, 19) },
         trailingIcon = { if (value.isNotEmpty()) Tool(Symbol.Close, tr("clear"), muted) { change("") } },
-        singleLine = true, placeholder = { Label(placeholder, size = 14) }, shape = RoundedCornerShape(17.dp),
+        singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        placeholder = { Label(placeholder, size = 14) }, shape = RoundedCornerShape(17.dp),
         colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = colors.surface, focusedContainerColor = colors.surface,
             unfocusedBorderColor = Color.Transparent))
 }

@@ -155,7 +155,7 @@ struct SearchBox: View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.muted)
             TextField(prompt, text: $query).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .font(.system(size: 15))
+                .submitLabel(.search).font(.system(size: 15))
             if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.muted) } }
         }.formField()
     }

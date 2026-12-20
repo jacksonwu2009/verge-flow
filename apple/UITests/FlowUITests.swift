@@ -194,13 +194,123 @@ import XCTest
         tab("配置")
         button("更新 Flow Lab")
         XCTAssertTrue(contains("配置已更新",wait:12))
-        button("好")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
         tab("首页")
         XCTAssertTrue(contains("回环 B"))
         #else
         throw XCTSkip("Loopback subscription fixture requires a simulator.")
         #endif
     }
+    // Run on a fresh simulator with qa/fixtures.py.
+    func testRefreshRecovery() throws {
+        #if targetEnvironment(simulator)
+        launch()
+        let address = "http%3A%2F%2F127.0.0.1%3A18080%2Fsub-retry%2Fios-" + UUID().uuidString
+        app.open(URL(string:"clash-verge://install-config?name=Retry&url=" + address)!)
+        button("save-profile")
+        let error = app.buttons["profile-refresh-error"].firstMatch
+        let refresh = app.buttons["更新 Retry"].firstMatch
+        let result = app.staticTexts["refresh-result"].firstMatch
+        XCTAssertTrue(refresh.waitForExistence(timeout:15))
+        let before = refresh.frame
+        button("更新全部订阅")
+        XCTAssertTrue(error.waitForExistence(timeout:12))
+        XCTAssertTrue(result.label.contains("503"))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertTrue(contains("3.0 GB / 10.0 GB"))
+        XCTAssertEqual(refresh.frame.minY,before.minY,accuracy:1)
+        app.terminate()
+        launch()
+        tab("配置")
+        button("profile-refresh-error")
+        XCTAssertTrue(contains("503"))
+        button("好")
+        refresh.tap()
+        XCTAssertTrue(contains("5.0 GB / 10.0 GB",wait:12))
+        XCTAssertFalse(error.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertEqual(refresh.frame.minY,before.minY,accuracy:1)
+        refresh.tap()
+        XCTAssertTrue(error.waitForExistence(timeout:12))
+        XCTAssertTrue(contains("5.0 GB / 10.0 GB"))
+        button("更新全部订阅")
+        XCTAssertTrue(contains("配置已更新",wait:12))
+        XCTAssertFalse(error.exists)
+        XCTAssertEqual(refresh.frame.minY,before.minY,accuracy:1)
+
+        let other = "http%3A%2F%2F127.0.0.1%3A18080%2Fsub-retry%2Fios-" + UUID().uuidString
+        app.open(URL(string:"clash-verge://install-config?name=Mixed&url=" + other)!)
+        button("save-profile")
+        XCTAssertTrue(app.buttons["更新 Mixed"].waitForExistence(timeout:12))
+        button("更新全部订阅")
+        XCTAssertTrue(contains("已更新 1 / 2 个订阅",wait:12))
+        XCTAssertTrue(error.exists)
+        button("更新全部订阅")
+        XCTAssertTrue(contains("已更新 2 / 2 个订阅",wait:12))
+        XCTAssertFalse(error.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        #else
+        throw XCTSkip("Loopback subscription fixture requires a simulator.")
+        #endif
+    }
+
+    // The simulator needs its software keyboard enabled. No URL is submitted.
+    func testSubscriptionKeyboard() throws {
+        #if targetEnvironment(simulator)
+        launch()
+        tab("配置")
+        button("flow-profiles-add")
+        let keyboard = app.keyboards.firstMatch
+        let save = app.buttons["save-profile"].firstMatch
+        let name = app.textFields["profile-name"].firstMatch
+        let hidden = app.secureTextFields["profile-url"].firstMatch
+        let visible = app.textFields["profile-url"].firstMatch
+        func enter(_ field: XCUIElement, _ input: String) {
+            XCTAssertTrue(field.waitForExistence(timeout:6))
+            field.tap()
+            field.typeText(input)
+            XCTAssertTrue(keyboard.waitForExistence(timeout:6))
+            XCTAssertLessThanOrEqual(field.frame.maxY,save.frame.minY + 1)
+            XCTAssertLessThanOrEqual(save.frame.maxY,keyboard.frame.minY + 1)
+        }
+        enter(name, "Profile")
+        enter(hidden, "https://example.invalid")
+        button("显示")
+        XCTAssertEqual(visible.value as? String, "https://example.invalid")
+        button("隐藏")
+        XCTAssertTrue(hidden.waitForExistence(timeout:5))
+        hidden.typeText("/path")
+        button("显示")
+        XCTAssertEqual(visible.value as? String, "https://example.invalid/path")
+        XCTAssertTrue(keyboard.exists)
+        button("文本")
+        let body = app.descendants(matching:.any)["profile-text"].firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout:5))
+        XCTAssertTrue(body.isHittable)
+        body.tap()
+        body.typeText("discard")
+        XCTAssertTrue(keyboard.waitForExistence(timeout:6))
+        XCTAssertTrue(save.isEnabled)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        button("取消")
+        XCTAssertTrue(save.waitForNonExistence(timeout:6))
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout:6))
+        checkTab("profiles")
+        verifyRootHeader("flow-profiles-add")
+
+        // A fresh sheet must not inherit the dismissed name, URL or text.
+        button("flow-profiles-add")
+        XCTAssertTrue(hidden.waitForExistence(timeout:6))
+        XCTAssertNotEqual(name.value as? String, "Profile")
+        XCTAssertFalse(save.isEnabled)
+        button("文本")
+        XCTAssertTrue(body.waitForExistence(timeout:5))
+        XCTAssertFalse(save.isEnabled)
+        button("取消")
+        verifyRootHeader("flow-profiles-add")
+        #endif
+    }
+
     func testDelayAndInvalidUpdate() throws {
         #if targetEnvironment(simulator)
         launch()

@@ -97,13 +97,30 @@ struct RootView: View {
         .contentMargins(.bottom, barHeight + 8, for:.scrollContent)
         .contentMargins(.bottom, barHeight, for:.scrollIndicators)
         .onChange(of: store.page) { _, _ in
+            store.refreshFeedback = nil
             if !path.isEmpty { path.removeAll() }
         }
         .overlay(alignment:.bottom) {
             FlowTabs(selection:$store.page)
                 .onGeometryChange(for:CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+                .frame(maxHeight:.infinity,alignment:.bottom)
+                .ignoresSafeArea(.keyboard,edges:.bottom)
         }
         .tint(.flow)
+        .overlay(alignment: .bottom) {
+            if let feedback = store.refreshFeedback, store.page == 2, path.isEmpty {
+                Text(feedback.text).font(.subheadline.weight(.medium)).foregroundStyle(.white)
+                    .padding(.horizontal,16).padding(.vertical,12)
+                    .background(Color(hex:0x1f2d4b), in:RoundedRectangle(cornerRadius:15))
+                    .padding(.horizontal,18).padding(.bottom,barHeight + 8)
+                    .accessibilityIdentifier("refresh-result").allowsHitTesting(false)
+            }
+        }
+        .task(id:store.refreshFeedback?.id) {
+            guard let result = store.refreshFeedback else { return }
+            try? await Task.sleep(for:.seconds(5))
+            if !Task.isCancelled && store.refreshFeedback?.id == result.id { store.refreshFeedback = nil }
+        }
         .overlay(alignment: .top) {
             if !store.busy.isEmpty && store.draft == nil {
                 HStack { ProgressView().controlSize(.small); Text(store.busy).font(.footnote.weight(.medium)) }

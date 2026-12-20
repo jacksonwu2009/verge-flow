@@ -171,37 +171,44 @@ private struct AddressEditor: View {
     @State private var error = ""
     var body: some View {
         NavigationStack {
-            VStack(alignment:.leading,spacing:14) {
-                TextField(kind == .dns ? tr("leave_empty") : defaultTest, text:$value, axis:.vertical)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).environment(\.layoutDirection, .leftToRight).formField()
-                    .accessibilityIdentifier("address-input")
-                Text(kind == .dns ? tr("dns_help") : tr("test_help")).caption(14)
-                HStack {
-                    Button(tr("reset")) { value = kind == .dns ? "" : defaultTest }
-                    Spacer()
-                    Button(tr("clear")) { value = "" }.accessibilityIdentifier("clear-address")
-                }
-                if !error.isEmpty { Text(error).foregroundStyle(.red).font(.subheadline) }
-                Button {
-                    Task { @MainActor in
-                        do {
-                            let raw = value.trimmingCharacters(in:.whitespacesAndNewlines)
-                            if kind == .dns {
-                                var q = CoreRequest("dns"); q.dns = raw
-                                _ = try await Engine.run(q)
-                                try store.update { $0.dns = raw }
-                            } else {
-                                guard webURL(raw) != nil else { throw Issue("invalid_test") }
-                                try store.update { $0.testURL = raw }
-                            }
-                            dismiss()
-                        } catch { self.error = safeError(error) }
-                    }
-                } label: { Text(tr("save")).filledButton() }
+            ScrollView {
+                addressForm.padding(20)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .screen(kind == .dns ? tr("dns_server") : tr("test_address"))
+            .toolbar { ToolbarItem(placement:.cancellationAction) { Button(tr("cancel")) { dismiss() } } }
+        }.onAppear { value = initial }
+    }
+    private var addressForm: some View {
+        VStack(alignment:.leading,spacing:14) {
+            TextField(kind == .dns ? tr("leave_empty") : defaultTest, text:$value, axis:.vertical)
+                .lineLimit(1...5)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).environment(\.layoutDirection, .leftToRight).formField()
+                .accessibilityIdentifier("address-input")
+            Text(kind == .dns ? tr("dns_help") : tr("test_help")).caption(14)
+            HStack {
+                Button(tr("reset")) { value = kind == .dns ? "" : defaultTest }
                 Spacer()
-            }.padding(20).screen(kind == .dns ? tr("dns_server") : tr("test_address"))
-                .toolbar { ToolbarItem(placement:.cancellationAction) { Button(tr("cancel")) { dismiss() } } }
-        }.presentationDetents([.medium,.large]).onAppear { value = initial }
+                Button(tr("clear")) { value = "" }.accessibilityIdentifier("clear-address")
+            }
+            if !error.isEmpty { Text(error).foregroundStyle(.red).font(.subheadline) }
+            Button {
+                Task { @MainActor in
+                    do {
+                        let raw = value.trimmingCharacters(in:.whitespacesAndNewlines)
+                        if kind == .dns {
+                            var q = CoreRequest("dns"); q.dns = raw
+                            _ = try await Engine.run(q)
+                            try store.update { $0.dns = raw }
+                        } else {
+                            guard webURL(raw) != nil else { throw Issue("invalid_test") }
+                            try store.update { $0.testURL = raw }
+                        }
+                        dismiss()
+                    } catch { self.error = safeError(error) }
+                }
+            } label: { Text(tr("save")).filledButton() }
+        }
     }
 }
 struct AboutScreen: View {

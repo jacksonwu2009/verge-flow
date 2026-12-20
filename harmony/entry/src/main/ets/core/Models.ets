@@ -87,7 +87,13 @@ export class Reply {
   partial?: boolean
 }
 export class Profile {
+  // Each save gets a new encrypted file id. The card keeps its identity
+  // across revisions, including upgrades from records without cardId.
   id: string = ''
+  cardId: string = ''
+  failureKey: string = ''
+  failureStatus: number = 0
+  failureCached: boolean = false
   name: string = ''
   url: string = ''
   updated: number = 0
@@ -102,6 +108,7 @@ export class Profile {
   extra: string = ''
   demo: boolean = false
 }
+export function cardId(p: Profile): string { return p.cardId || p.id }
 export class Prefs {
   profiles: Profile[] = []
   selected: string = ''

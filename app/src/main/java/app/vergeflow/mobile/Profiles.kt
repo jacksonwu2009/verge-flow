@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package app.vergeflow.mobile
 
+import android.view.WindowManager
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -11,13 +12,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import kotlinx.coroutines.delay
@@ -31,29 +37,71 @@ proxy-groups:
 rules:
   - MATCH,${tr("demo_group")}"""
 
-@Composable internal fun Editor(title: String, close: () -> Unit, protect: Boolean = true, body: @Composable ColumnScope.() -> Unit) {
+@Composable private fun EditorHeader(title: String, close: () -> Unit) {
+    Row(Modifier.padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Title(title, Modifier.weight(1f), size = 20, lines = 2)
+        Tool(Symbol.Close, tr("close"), muted, close)
+    }
+}
+
+@Composable internal fun Editor(title: String, close: () -> Unit, protect: Boolean = true,
+    centered: Boolean = false, actions: (@Composable () -> Unit)? = null, body: @Composable ColumnScope.() -> Unit) {
+    val height = LocalWindowInfo.current.containerSize.height
+    val top = if (centered) 12.dp else with(LocalDensity.current) { (height.toDp() / 24).coerceIn(12.dp, 64.dp) }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false,
         securePolicy = if(protect) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit)) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 26.dp).imePadding(), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = 500.dp).clip(RoundedCornerShape(26.dp)).background(colors.surface)
-                .verticalScroll(rememberScrollState()).padding(start = 19.dp, end = 19.dp, top = 12.dp, bottom = 20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Title(title, Modifier.weight(1f), size = 20, lines = 2); Tool(Symbol.Close, tr("close"), muted, close)
+        // Android can fade the dialog and its dim layer at different speeds.
+        // Draw the backdrop with the panel so both disappear in the same frame,
+        // including when the protected editor closes over the import form.
+        val window = (LocalView.current.parent as DialogWindowProvider).window
+        DisposableEffect(window) {
+            window.setWindowAnimations(0)
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            onDispose { /* This window is owned by Dialog and is about to be dismissed. */ }
+        }
+        // Keep the window and the form's top edge fixed. Only the viewport
+        // below it shrinks when the IME opens or its suggestion strip changes.
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .60f))) {
+            Box(Modifier.matchParentSize().clearAndSetSemantics {}
+                .clickable(interactionSource = null, indication = null, onClick = close))
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(start = 17.dp, end = 17.dp, top = top, bottom = 12.dp),
+                contentAlignment = if (centered) Alignment.Center else Alignment.TopCenter) {
+                // In a short landscape window the action scrolls with the
+                // form, leaving the focused field its entire viewport.
+                val pinAction = maxHeight >= 240.dp
+                val pinHeader = maxHeight >= 280.dp
+                Surface(Modifier.widthIn(max = 500.dp).fillMaxWidth(), shape = RoundedCornerShape(26.dp),
+                    color = colors.surface) {
+                    Column(Modifier.padding(horizontal = 19.dp)) {
+                        if (pinHeader) EditorHeader(title, close)
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                            .padding(bottom = if (actions == null || !pinAction) 20.dp else 8.dp)) {
+                            if (!pinHeader) EditorHeader(title, close)
+                            body()
+                            if (!pinAction && actions != null) { Gap(12); actions() }
+                        }
+                        if (pinAction && actions != null) {
+                            Gap(6); actions(); Gap(18)
+                        }
+                    }
                 }
-                Gap(8); body()
             }
         }
     }
 }
 @Composable internal fun Field(value: String, label: String, multi: Boolean = false, secret: Boolean = false, hint: String = "",
-    type: KeyboardType = KeyboardType.Text, change: (String) -> Unit) {
+    type: KeyboardType = KeyboardType.Text, next: Boolean = false, change: (String) -> Unit) {
     var masked by remember { mutableStateOf(secret) }
     OutlinedTextField(value, change, modifier = Modifier.fillMaxWidth(), label = { Text(label, fontSize = 13.sp) },
         singleLine = !multi, minLines = if (multi) 4 else 1, maxLines = if (multi) 8 else 1,
         textStyle = LocalTextStyle.current.copy(fontSize = 14.sp, lineHeight = 20.sp,
             textDirection = if (multi || type == KeyboardType.Uri) androidx.compose.ui.text.style.TextDirection.Ltr
                 else androidx.compose.ui.text.style.TextDirection.Content),
-        shape = RoundedCornerShape(15.dp), placeholder = { Label(hint) }, keyboardOptions = KeyboardOptions(keyboardType = type),
+        shape = RoundedCornerShape(15.dp), placeholder = { Label(hint) },
+        keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrectEnabled = if (multi || type == KeyboardType.Uri) false else null,
+            imeAction = when { multi -> ImeAction.Default; next -> ImeAction.Next; else -> ImeAction.Done }),
         visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
         trailingIcon = if (secret) { { Tool(Symbol.Eye, if (masked) tr("show") else tr("hide"), if (masked) muted else colors.primary) { masked = !masked } } } else null)
 }
@@ -122,10 +170,18 @@ rules:
             }
         }
     }
-    Editor(tr("add_profile"), done, protect = false) {
+    Editor(tr("add_profile"), done, protect = false, actions = if (source == "file") null else ({
+        val editorFocus = LocalFocusManager.current
+        Primary(if (editable) tr("import_profile") else busy, Modifier.fillMaxWidth(),
+            enabled=editable && pending.choices.isEmpty() && pending.notice.isBlank() &&
+                (if (source=="url") isWebLink(link) else text.isNotBlank())) {
+            editorFocus.clearFocus()
+            save(name.trim(),if (source=="url") link else "",if (source=="text") text else "")
+        }
+    })) {
         val editorFocus = LocalFocusManager.current
         Segments(listOf("url" to tr("subscription"), "file" to tr("file"), "text" to tr("text")), source) {
-            if (editable) { source = it; clearFeedback() }
+            if (editable && source != it) { editorFocus.clearFocus(); source = it; clearFeedback() }
         }
         Gap(14)
         if (source == "file") {
@@ -137,18 +193,18 @@ rules:
                 OutlinedTextField(value=link, onValueChange=::changeInput,
                     enabled=editable, modifier=Modifier.fillMaxWidth(), singleLine=true,
                     label={ Text(tr("address"),fontSize=13.sp) },placeholder={ Label("https://…") },
-                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri,autoCorrectEnabled=false),
+                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri,autoCorrectEnabled=false,imeAction=ImeAction.Next),
                     visualTransformation=PasswordVisualTransformation(),
                     textStyle=LocalTextStyle.current.copy(fontSize=14.sp, textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                     shape=RoundedCornerShape(15.dp),
-                    trailingIcon={ if(link.isNotBlank()) Tool(Symbol.Eye,tr("original"),colors.primary) { secureEditor="url" } })
+                    trailingIcon={ if(link.isNotBlank()) Tool(Symbol.Eye,tr("original"),colors.primary) { editorFocus.clearFocus(); secureEditor="url" } })
                 if (link.isNotBlank()) {
                     Gap(7)
                     Label(if(isWebLink(link)) listOf(notice,safeAddress(link)).filter { it.isNotEmpty() }.joinToString(" · ") else tr("enter_url"),
                         Modifier.padding(horizontal=4.dp), if(isWebLink(link)) colors.primary else warn,13,3)
                 }
             } else {
-                OutlinedButton(onClick={ secureEditor="text" },enabled=editable,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)) {
+                OutlinedButton(onClick={ editorFocus.clearFocus(); secureEditor="text" },enabled=editable,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)) {
                     Column(Modifier.weight(1f).padding(vertical=7.dp)) {
                         Title(if(text.isBlank()) tr("body") else tr("edit_body"),size=14)
                         Label(if(text.isBlank()) tr("formats") else tr("hidden_chars", text.length))
@@ -196,24 +252,12 @@ rules:
             else Label(tr("privacy_view"),lines=3)
             val problem = pending.notice.ifBlank { error }
             if (problem.isNotEmpty()) { Gap(8); Label(problem,color=colors.error,lines=5) }
-            Gap(14)
-            Primary(if (editable) tr("import_profile") else busy, Modifier.fillMaxWidth(),
-                enabled=editable && pending.choices.isEmpty() && pending.notice.isBlank() &&
-                    (if (source=="url") isWebLink(link) else text.isNotBlank())) {
-                editorFocus.clearFocus()
-                save(name.trim(),if (source=="url") link else "",if (source=="text") text else "")
-            }
         }
     }
     if (secureEditor.isNotEmpty()) {
         val isLink = secureEditor=="url"
         var value by remember(secureEditor) { mutableStateOf(if(isLink) link else text) }
-        Editor(if (isLink) tr("confirm_address") else tr("body"), { secureEditor="" }) {
-            Label(tr("capture_blocked"),color=warn,lines=7)
-            Gap(9)
-            Field(value, if(isLink) tr("full_url") else tr("body"),multi=true,
-                type=if(isLink) KeyboardType.Uri else KeyboardType.Text) { value=it.take(CLIP_LIMIT) }
-            Gap(12)
+        Editor(if (isLink) tr("confirm_address") else tr("body"), { secureEditor="" }, actions = {
             Primary(tr("done"),Modifier.fillMaxWidth()) {
                 clearFeedback()
                 if(isLink) {
@@ -221,6 +265,11 @@ rules:
                 } else text=value.trim()
                 secureEditor=""
             }
+        }) {
+            Label(tr("capture_blocked"),color=warn,lines=7)
+            Gap(9)
+            Field(value, if(isLink) tr("full_url") else tr("body"),multi=true,
+                type=if(isLink) KeyboardType.Uri else KeyboardType.Text) { value=it.take(CLIP_LIMIT) }
         }
     }
 }
@@ -387,8 +436,14 @@ rules:
     val busy = if (busyKey.isEmpty()) "" else tr(busyKey)
     val issue by app.problem.collectAsStateWithLifecycle()
     val error = issue?.text.orEmpty()
-    Editor(tr("edit_profile"), { if (busy.isBlank()) close() }) {
-        Field(name, tr("name")) { name = it.take(60) }
+    Editor(tr("edit_profile"), { if (busy.isBlank()) close() }, actions = {
+        val focus = LocalFocusManager.current
+        Primary(if (busy.isBlank()) tr("save") else busy, Modifier.fillMaxWidth(), enabled = busy.isEmpty() && name.isNotBlank()) {
+            focus.clearFocus()
+            app.editProfile(p, if (name == initialName) p.name else name, link, interval, extra.trim(), local, close)
+        }
+    }) {
+        Field(name, tr("name"), next = p.remote || local != null) { name = it.take(60) }
         Gap()
         if (p.remote) {
             Field(link, tr("address"), secret = true, type = KeyboardType.Uri) { link = changedAddress(link,it).trim() }
@@ -427,9 +482,5 @@ rules:
             Gap(6); Label(tr("priority_info"), lines = 3)
         }
         if (error.isNotEmpty()) { Gap(7); Label(error, color = colors.error, lines = 4) }
-        Gap(15)
-        Primary(if (busy.isBlank()) tr("save") else busy, Modifier.fillMaxWidth(), enabled = busy.isEmpty() && name.isNotBlank()) {
-            app.editProfile(p, if (name == initialName) p.name else name, link, interval, extra.trim(), local, close)
-        }
     }
 }

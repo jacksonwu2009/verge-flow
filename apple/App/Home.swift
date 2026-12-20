@@ -211,7 +211,7 @@ private struct CurrentRoutes: View {
                     Image(systemName: "folder").foregroundStyle(Color.muted)
                     Text(profile.label).lineLimit(1).font(.system(size: 14)).foregroundStyle(Color.ink)
                     Spacer()
-                    if profile.expired || profile.failed { Badge(value: profile.expired ? tr("expired") : tr("update_failed"), tint: .red) }
+                    if profile.expired || profile.refreshError != nil { Badge(value: profile.expired ? tr("expired") : tr("update_failed"), tint: .red) }
                     else if profile.total > 0 { Text(metric("\(bytes(profile.usage)) / \(bytes(profile.total))")).caption(12) }
                     else { Text(profile.remote ? tr("remote") : tr("local")).caption(12) }
                     Chev()

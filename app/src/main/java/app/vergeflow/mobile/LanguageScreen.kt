@@ -39,8 +39,9 @@ private fun searchable(text: String) = Normalizer.normalize(text.lowercase(Local
         back()
         if (code != catalog.choice) Translations.select(app, code)
     }
+    val results = rememberLazyListState()
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        SearchBox(query, tr("search_language")) { query = it }
+        SearchBox(query, tr("search_language")) { query = it; results.requestScrollToItem(0) }
         Gap()
         if (query.isBlank()) {
             Panel(inset = 0) {
@@ -51,12 +52,10 @@ private fun searchable(text: String) = Normalizer.normalize(text.lowercase(Local
         }
         if (filtered.isEmpty()) Label(tr("no_language"), Modifier.padding(14.dp), size = 15)
         else Surface(shape = shape, modifier = Modifier.weight(1f).padding(bottom = 12.dp)) {
-            key(query) {
-                LazyColumn {
-                    itemsIndexed(filtered, key = { _, row -> row.code }) { index, row ->
-                        if (index > 0) Line()
-                        LanguageOption(row.native, row.local, row.code == catalog.choice) { choose(row.code) }
-                    }
+            LazyColumn(state = results) {
+                itemsIndexed(filtered, key = { _, row -> row.code }) { index, row ->
+                    if (index > 0) Line()
+                    LanguageOption(row.native, row.local, row.code == catalog.choice) { choose(row.code) }
                 }
             }
         }

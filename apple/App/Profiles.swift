@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct ProfilesScreen: View {
@@ -15,14 +16,7 @@ struct ProfilesScreen: View {
             LazyVStack(alignment:.leading,spacing:13) {
                 Header(title:tr("profiles")) {
                     if store.settings.profiles.contains(where:\.remote) {
-                        HeaderButton(icon:"arrow.clockwise",label:tr("update_all")) {
-                            store.perform("update_all") {
-                                let profiles = store.settings.profiles.filter(\.remote)
-                                var count = 0
-                                for p in profiles { do { try await store.refresh(p); count += 1 } catch { } }
-                                store.report(Notice("updated_count", count, profiles.count))
-                            }
-                        }
+                        SubscriptionRefreshButton(target: .all, label: tr("update_all"))
                     }
                     HeaderButton(icon:"plus",label:tr("add_profile"),tint:.flow) { add() }
                         .accessibilityIdentifier("flow-profiles-add")
@@ -62,6 +56,34 @@ struct ProfilesScreen: View {
     }
 }
 
+private struct SubscriptionRefreshButton: View {
+    @EnvironmentObject private var store: Store
+    let target: RefreshTarget
+    let label: String
+    @State private var progress = false
+    private var active: Bool { store.refreshing == target }
+    var body: some View {
+        Button { store.refreshSubscriptions(target) } label: {
+            ZStack {
+                if active && progress { ProgressView().controlSize(.small) }
+                else { Image(systemName: "arrow.clockwise").font(.system(size:20,weight:.medium)) }
+            }
+            .foregroundStyle(target == .all ? Color.ink : Color.flow)
+            .frame(width:44,height:44).contentShape(Rectangle())
+        }
+        .buttonStyle(FlowButtonStyle(dimWhenDisabled:false))
+        .disabled(store.refreshing != nil)
+        .accessibilityLabel(label)
+        .accessibilityValue(active ? tr("update_sub") : "")
+        .task(id:active) {
+            progress = false
+            guard active else { return }
+            try? await Task.sleep(for:.milliseconds(160))
+            if !Task.isCancelled { progress = true }
+        }
+    }
+}
+
 private struct ProfileCard: View {
     @EnvironmentObject private var store: Store
     var p: Profile
@@ -76,8 +98,8 @@ private struct ProfileCard: View {
     }
     var body: some View {
         VStack(spacing:0) {
-            Button { store.choose(p) } label: {
-                VStack(alignment:.leading,spacing:12) {
+            VStack(alignment:.leading,spacing:12) {
+                Button { store.choose(p) } label: {
                     HStack(spacing:12) {
                         SymbolTile(symbol:p.remote ? "globe" : "doc",tint:active ? .flow : .muted)
                             .opacity(switching && showProgress ? 0 : 1)
@@ -101,13 +123,28 @@ private struct ProfileCard: View {
                             Badge(value:tr("in_use")).hidden()
                             if active { Badge(value:store.connected ? tr("in_use") : tr("selected")) }
                         }.accessibilityHidden(!active)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(FlowButtonStyle())
+                    .accessibilityIdentifier("profile-card")
+                    .accessibilityAddTraits(active ? .isSelected : [])
+                    .accessibilityValue(switching ? tr("switching") : "")
+                HStack {
+                    Text(tr("nodes_count", p.nodes) + (p.providers > 0 ? " + " + tr("provider_count", p.providers) : "") + "  ·  " + tr("rule_count", p.ruleCount))
+                        .font(.system(size:13)).foregroundStyle(Color.ink)
+                        .frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+                        .onTapGesture { store.choose(p) }
+                    if p.remote {
+                        // Reserve the same space on success, failure and retry.
+                        Badge(value:tr("update_failed")).hidden().overlay {
+                            if let reason = p.refreshError {
+                                Button { store.message = reason } label: {
+                                    Badge(value:tr("update_failed"),tint:.red)
+                                }.accessibilityIdentifier("profile-refresh-error")
+                            }
+                        }
                     }
-                    HStack {
-                        Text(tr("nodes_count", p.nodes) + (p.providers > 0 ? " + " + tr("provider_count", p.providers) : "") + "  ·  " + tr("rule_count", p.ruleCount))
-                            .font(.system(size:13)).foregroundStyle(Color.ink)
-                        Spacer()
-                        if p.failed { Badge(value:tr("update_failed"),tint:.red) }
-                    }
+                }
+                Group {
                     if p.total > 0 {
                         let progress = min(1,Double(p.usage)/Double(p.total))
                         VStack(spacing:7) {
@@ -123,11 +160,8 @@ private struct ProfileCard: View {
                         Text("\(dateText(p.expire,full:true)) \(p.expired ? tr("expired") : tr("expires"))").font(.caption)
                             .foregroundStyle(p.expired ? Color.red : Color.muted)
                     }
-                }.padding(.top,17).padding(.bottom,14).contentShape(Rectangle())
-            }.buttonStyle(FlowButtonStyle())
-                .accessibilityIdentifier("profile-card")
-                .accessibilityAddTraits(active ? .isSelected : [])
-                .accessibilityValue(switching ? tr("switching") : "")
+                }.contentShape(Rectangle()).onTapGesture { store.choose(p) }
+            }.padding(.top,17).padding(.bottom,14)
             Divider()
             HStack(spacing:6) {
                 if p.remote || canShareNode {
@@ -141,12 +175,7 @@ private struct ProfileCard: View {
                 }
                 Spacer(minLength:2)
                 if p.remote {
-                    HeaderButton(icon:"arrow.clockwise",label:tr("update_item", p.label),tint:.flow) {
-                        store.perform("update_sub") {
-                            try await store.refresh(p)
-                            store.report(Notice(store.connected && active ? "new_profile_reconnect" : "updated_profile"))
-                        }
-                    }
+                    SubscriptionRefreshButton(target: .profile(p.id), label: tr("update_item", p.label))
                 }
                 HeaderButton(icon:"square.and.pencil",label:tr("edit_item", p.label),tint:.muted,action:edit)
                 HeaderButton(icon:"trash",label:tr("delete_item", p.label),tint:.muted,action:remove)
@@ -162,6 +191,81 @@ private struct ProfileCard: View {
     }
 }
 
+// Replacing a SecureField with a TextField ends the input session and can
+// trigger a password-save sheet. Keep one URL field and its selection alive.
+private struct SubscriptionAddress: UIViewRepresentable {
+    @Binding var text: String
+    var revealed: Bool
+    var focusRequest: Int
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var field: SubscriptionAddress
+        init(_ field: SubscriptionAddress) { self.field = field }
+        @objc func changed(_ sender: UITextField) {
+            let value = sender.text ?? ""
+            if value != field.text { field.text = value }
+        }
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            preserveSecureText(textField)
+        }
+        // UIKit can discard a pre-filled secure value on the next keystroke.
+        // Seed the editing buffer without clearing or re-parsing the binding.
+        func preserveSecureText(_ input: UITextField) {
+            guard input.isSecureTextEntry, input.isFirstResponder,
+                  let value = input.text, !value.isEmpty else { return }
+            let selection = input.selectedTextRange
+            input.text = ""
+            input.insertText(value)
+            if let selection { input.selectedTextRange = selection }
+        }
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            textField.resignFirstResponder()
+            return true
+        }
+    }
+    private final class URLField: UITextField {
+        override func willMove(toWindow newWindow: UIWindow?) {
+            // A disappearing secure input is interpreted as a submitted login.
+            // The draft owns the link. Discard the departing view's copy before
+            // UIKit removes it, including when changing import methods.
+            if newWindow == nil { text = nil }
+            super.willMove(toWindow:newWindow)
+        }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeUIView(context: Context) -> UITextField {
+        let field = URLField()
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator, action:#selector(Coordinator.changed(_:)), for:.editingChanged)
+        field.textContentType = .URL
+        field.keyboardType = .URL
+        field.returnKeyType = .done
+        field.autocapitalizationType = .none
+        field.autocorrectionType = .no
+        field.smartDashesType = .no
+        field.smartQuotesType = .no
+        field.semanticContentAttribute = .forceLeftToRight
+        field.font = .preferredFont(forTextStyle:.body)
+        field.adjustsFontForContentSizeCategory = true
+        field.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
+        field.accessibilityIdentifier = "profile-url"
+        return field
+    }
+    func updateUIView(_ field: UITextField, context: Context) {
+        let focus = context.coordinator.field.focusRequest != focusRequest
+        context.coordinator.field = self
+        field.placeholder = tr("address")
+        if field.isSecureTextEntry != !revealed {
+            let selection = field.selectedTextRange
+            field.isSecureTextEntry = !revealed
+            context.coordinator.preserveSecureText(field)
+            if field.isFirstResponder, let selection { field.selectedTextRange = selection }
+        }
+        if field.text != text && field.markedTextRange == nil { field.text = text }
+        if focus { field.becomeFirstResponder() }
+    }
+}
+
 struct ProfileEditor: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -172,6 +276,7 @@ struct ProfileEditor: View {
     @State private var expanded = false
     @State private var editText = false
     @State private var showURL = false
+    @State private var urlFocusRequest = 0
     @State private var picker = false
     private var old: Profile? { draft.original }
     private var disabled: Bool {
@@ -291,21 +396,19 @@ struct ProfileEditor: View {
                 VStack(alignment:.leading,spacing:14) {
                     if old == nil {
                         SourceSelector(selection:$source)
-                            .onChange(of:source) { _, _ in store.editorError = nil }
+                            .onChange(of:source) { _, _ in showURL = false; store.editorError = nil }
                     }
                     if source == "file" {
                         Text(tr("files_hint")).caption(14)
                         Button { picker = true } label: { Label(tr("choose_file"), systemImage:"folder").filledButton() }
                     } else {
                         TextField(old == nil ? tr("optional_name") : tr("name"),text:$draft.name)
+                            .submitLabel(source == "url" ? .next : .done)
+                            .onSubmit { if source == "url" { urlFocusRequest += 1 } }
                             .formField().accessibilityIdentifier("profile-name")
                         if source == "url" {
                             HStack {
-                                Group {
-                                    if showURL { TextField(tr("address"),text:linkBinding) }
-                                    else { SecureField(tr("address"),text:linkBinding) }
-                                }.textInputAutocapitalization(.never).keyboardType(.URL).autocorrectionDisabled().environment(\.layoutDirection, .leftToRight)
-                                    .accessibilityIdentifier("profile-url")
+                                SubscriptionAddress(text:linkBinding,revealed:showURL,focusRequest:urlFocusRequest)
                                 Button { showURL.toggle() } label: { Image(systemName:showURL ? "eye.slash":"eye") }
                                     .accessibilityLabel(showURL ? tr("hide") : tr("show"))
                             }.formField()
@@ -356,14 +459,19 @@ struct ProfileEditor: View {
                             }
                         }
                         Text(tr("trust")).caption()
-                        Button(action:commit) {
-                            if store.busy.isEmpty { Text(old == nil ? tr("import_profile") : tr("save")).filledButton() }
-                            else { HStack { ProgressView().tint(.white); Text(store.busy) }.filledButton() }
-                        }.accessibilityIdentifier("save-profile").disabled(disabled)
                     }
                     if let issue = store.editorError { Text(issue.text).foregroundStyle(.red).font(.subheadline) }
                 }.padding(20)
             }.scrollDismissesKeyboard(.interactively)
+                .safeAreaInset(edge:.bottom,spacing:0) {
+                    if source != "file" {
+                        Button(action:commit) {
+                            if store.busy.isEmpty { Text(old == nil ? tr("import_profile") : tr("save")).filledButton() }
+                            else { HStack { ProgressView().tint(.white); Text(store.busy) }.filledButton() }
+                        }.accessibilityIdentifier("save-profile").disabled(disabled)
+                            .padding(.horizontal,20).padding(.vertical,10).background(Color.flowBase)
+                    }
+                }
                 .screen(old == nil ? tr("add_profile"):tr("edit_profile"))
                 .toolbar {
                     ToolbarItem(placement:.cancellationAction) { Button(tr("cancel")) { dismiss() }.disabled(!store.busy.isEmpty) }

@@ -21,6 +21,30 @@ struct Event: Identifiable {
 }
 struct Sample: Equatable { let up: Int64; let down: Int64 }
 
+enum RefreshTarget: Equatable {
+    case all, profile(String)
+    func includes(_ p: Profile) -> Bool {
+        p.remote && (self == .all || self == .profile(p.id))
+    }
+}
+
+struct RefreshFeedback: Identifiable {
+    let id = UUID()
+    let total: Int
+    var saved = 0
+    var firstFailure: Notice?
+    var reconnect = false
+
+    var text: String {
+        if saved == 0, let reason = firstFailure { return tr("kept_profile") + " " + reason.text }
+        if total == 1 { return tr(reconnect ? "new_profile_reconnect" : "updated_profile") }
+        var summary = tr("updated_count", saved, total)
+        if saved < total { summary += " · " + tr("update_failed") + " × " + String(total - saved) }
+        if reconnect { summary += " · " + tr("reconnect") }
+        return summary
+    }
+}
+
 private final class SecureRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
@@ -96,6 +120,9 @@ private struct Source {
     @Published var message: Notice?
     @Published var editorError: Notice?
     @Published private var busyKey = ""
+    @Published private(set) var refreshing: RefreshTarget?
+    @Published var refreshFeedback: RefreshFeedback?
+    private var updatingDue = false
     var busy: String { busyKey.isEmpty ? "" : tr(busyKey) }
     @Published private(set) var switchingTo = ""
     private var cancelSwitch = false
@@ -134,9 +161,11 @@ private struct Source {
     }
     private func save(_ prefs: Preferences) throws {
         guard !readOnly else { throw Issue("no_writes") }
-        try Disk.saveJSON(prefs, "index.json")
-        if settings != prefs { settings = prefs }
+        // Publish only after both the extension input and the index are saved.
         try writeLaunch(prefs)
+        do { try Disk.saveJSON(prefs, "index.json") }
+        catch { try? writeLaunch(settings); throw error }
+        if settings != prefs { settings = prefs }
     }
     private func writeLaunch(_ prefs: Preferences) throws {
         if let p = prefs.profile {
@@ -169,12 +198,50 @@ private struct Source {
         await refreshDue()
     }
     func refreshDue() async {
-        guard !readOnly, !loading else { return }
-        loading = true; defer { loading = false }
+        guard !readOnly, !loading, draft == nil else { return }
+        loading = true
+        updatingDue = true
+        defer {
+            updatingDue = false
+            loading = false
+            // A tap during an automatic download waits for that save and
+            // then resolves the latest revision. Never race the two writes.
+            if let target = refreshing { runRefresh(target) }
+        }
         for p in settings.profiles where p.due {
-            if Task.isCancelled { return }
+            if Task.isCancelled || refreshing != nil || draft != nil { return }
             do { try await refresh(p) }
-            catch { record(Notice("kept_profile")) }
+            catch is CancellationError { return }
+            catch { record(safeNotice(error)) }
+        }
+    }
+    func refreshSubscriptions(_ target: RefreshTarget) {
+        guard refreshing == nil else { return }
+        guard !loading || updatingDue else { report(Notice("wait")); return }
+        refreshing = target
+        refreshFeedback = nil
+        if !updatingDue { runRefresh(target) }
+    }
+    private func runRefresh(_ target: RefreshTarget) {
+        perform {
+            defer { self.refreshing = nil }
+            let profiles = self.settings.profiles.filter(target.includes)
+            guard !profiles.isEmpty else { throw Issue("changed") }
+            var result = RefreshFeedback(total: profiles.count)
+            for profile in profiles {
+                if Task.isCancelled { return }
+                do {
+                    try await self.refresh(profile)
+                    result.saved += 1
+                    if self.connected && self.settings.active == profile.id { result.reconnect = true }
+                } catch is CancellationError { return }
+                catch {
+                    let reason = safeNotice(error)
+                    if result.firstFailure == nil { result.firstFailure = reason }
+                    self.record(reason)
+                }
+            }
+            self.refreshFeedback = result
         }
     }
     private func body(_ profile: Profile) throws -> Data { try Disk.read(profile.revision + ".flow") }
@@ -247,7 +314,7 @@ private struct Source {
         let guess = (fileName.lastPathComponent as NSString).deletingPathExtension
         let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
         p.name = String((!title.isEmpty ? title : !guess.isEmpty ? guess : webURL(url)?.host ?? tr("local")).prefix(60))
-        p.url = url; p.updated = now(); p.failed = false
+        p.url = url; p.updated = now(); p.setRefreshError(nil)
         p.interval = url.isEmpty ? 0 : interval ?? old?.interval ?? ((info.interval ?? 0) > 0 ? min(43200, max(60, info.interval ?? 1440)) : 1440)
         p.upload = info.upload ?? 0; p.download = info.download ?? 0; p.expire = info.expire ?? 0
         p.total = info.total ?? 0; p.nodes = info.nodes ?? 0; p.providers = info.providers ?? 0
@@ -261,18 +328,30 @@ private struct Source {
             prefs.profiles.insert(p, at: 0)
             if prefs.active.isEmpty { prefs.active = p.id }
         }
+        try Task.checkCancellation()
         try Disk.save(source.data, p.revision + ".flow")
-        try save(prefs)
+        do { try save(prefs) }
+        catch { Disk.discard(p.revision + ".flow"); throw error }
         if let old { Disk.discard(old.revision + ".flow") }
         if settings.active == p.id && !connected { groups = info.groups ?? []; delays = [:]; lastFailure = nil }
         record(Notice(old == nil ? "added" : "updated_profile"))
     }
-    func refresh(_ p: Profile) async throws {
-        guard p.remote else { return }
+    private func refresh(_ p: Profile) async throws {
+        guard p.remote, settings.profiles.contains(where: { $0.id == p.id && $0.revision == p.revision })
+        else { throw Issue("changed") }
         do { try await store(name: p.name, url: p.url, data: nil, old: p) }
         catch {
-            if let i = settings.profiles.firstIndex(where: { $0.revision == p.revision }) {
-                try? update { $0.profiles[i].failed = true }
+            if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
+                throw CancellationError()
+            }
+            if !readOnly, let i = settings.profiles.firstIndex(where: { $0.id == p.id && $0.revision == p.revision }) {
+                var next = settings
+                next.profiles[i].setRefreshError(safeNotice(error))
+                // A failure changes metadata only. Keep the last working launch input.
+                if next != settings {
+                    try Disk.saveJSON(next, "index.json")
+                    settings = next
+                }
             }
             throw error
         }

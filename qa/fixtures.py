@@ -2,10 +2,24 @@
 import http.server, socketserver, ssl, threading, time, os, hashlib
 from pathlib import Path
 base=Path(__file__).resolve().parent
+refresh_attempts = {}
+refresh_lock = threading.Lock()
 def log(*args):
     print(time.strftime('%H:%M:%S'),*args,flush=True)
 def fixture(host,sub,version):
     if version=='bad':return b'proxies: [ error'
+    if sub.startswith('/sub-keyboard'):
+        # Both the full and filtered lists must extend behind the IME.
+        names = [f'QA-{i:02}' for i in range(1, 21)]
+        rows = '\n'.join(f'  - {{name: {n}, type: http, server: {host}, port: 18081}}' for n in names)
+        return f"""proxies:
+{rows}
+proxy-groups:
+  - {{name: Group A, type: select, proxies: [DIRECT, {", ".join(names)}]}}
+  - {{name: Group B, type: select, proxies: [DIRECT, {", ".join(names)}]}}
+rules:
+  - MATCH,REJECT
+""".encode()
     if sub.startswith('/sub-labels'):
         # Chinese labels are deliberately mixed with Latin node IDs. Only
         # loopback fixtures are referenced, and unrelated traffic is denied.
@@ -74,8 +88,20 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         v=(base/'version.txt').read_text().strip() if (base/'version.txt').exists() else "1"
         log('get',self.server.server_port,self.path[:30])
+        # One unique URL per test. First import, failed refresh, successful
+        # retry, invalid document, recovery. Unrelated fixtures stay unchanged.
+        if self.path.startswith('/sub-retry/') and self.command == 'GET':
+            with refresh_lock:
+                attempt = refresh_attempts.get(self.path, 0) + 1
+                refresh_attempts[self.path] = attempt
+            time.sleep(.65)
+            if attempt == 2:
+                self.send_error(503)
+                return
+            v = 'bad' if attempt == 4 else '2' if attempt > 2 else '1'
         if self.path.startswith('/sub'):
-            raw=fixture('127.0.0.1' if 'ios' in self.path else '10.0.2.2',self.path,v)
+            loopback = 'ios' in self.path or 'harmony' in self.path
+            raw=fixture('127.0.0.1' if loopback else '10.0.2.2',self.path,v)
             self.send_response(200)
             self.send_header('Content-Type','application/yaml')
             self.send_header('Profile-Update-Interval','12')

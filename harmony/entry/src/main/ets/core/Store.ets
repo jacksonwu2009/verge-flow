@@ -6,7 +6,7 @@ import { util } from '@kit.ArkTS'
 import { fileIo as fs, picker } from '@kit.CoreFileKit'
 import { Words, encode } from './Strings'
 import { Engine } from './Engine'
-import { BUNDLE,TUNNEL,LIMIT,Profile,Policy,Prefs,Reply,Request,TrafficEntry,FlowError,copyPrefs,currentProfile,request,site,refreshDue } from './Models'
+import { BUNDLE,TUNNEL,LIMIT,Profile,Policy,Prefs,Reply,Request,TrafficEntry,FlowError,copyPrefs,currentProfile,request,site,refreshDue,cardId } from './Models'
 
 export class Note {
   key: string = ''
@@ -48,6 +48,7 @@ export class Store {
   prefs: Prefs = new Prefs()
   ready: boolean = false
   busy: boolean = false
+  testing: boolean = false
   switchingTo: string = ''
   private cancelSwitch: boolean = false
   private replacing: boolean = false
@@ -66,8 +67,10 @@ export class Store {
   editing: boolean = false
   private checking: boolean = false
   private refreshing: boolean = false
+  private refreshEpoch: number = 0
+  refreshProgress: string = ''
   private scheduled: number = 0
-  private retryAfter: Record<string,number> = {}
+  private retryAfter: Map<string,number> = new Map()
   private processing: boolean = false
   private ticks: number = 0
   private waiting: number = 0
@@ -157,22 +160,28 @@ export class Store {
     if (this.refreshing || this.busy || !this.ready || !this.shown || this.editing) {return}
     const now=Date.now()
     const p=this.prefs.profiles.find((item:Profile)=>this.canUpdate(item) && refreshDue(item,now) &&
-      (this.retryAfter[item.id] ?? 0) <= now)
+      (this.retryAfter.get(item.id) ?? 0) <= now)
     this.scheduled = now + (p ? 15000 : 60000)
     if (!p) { return }
     this.refreshing = true
+    const epoch = this.refreshEpoch
     try {
       const q=new Request('download')
       q.url=p.url
       const source=await this.engine.call(q)
       const latest=this.prefs.profiles.find((item:Profile)=>item.id===p.id)
-      if (!latest || !this.canUpdate(latest)) { return }
+      if (epoch !== this.refreshEpoch || !latest || !this.canUpdate(latest)) { return }
       this.busy=true
-      try { await this.store(latest.name,latest.url,undefined,latest,false,undefined,source) }
+      try { await this.store(latest.name,latest.url,undefined,latest,false,undefined,source,true) }
       finally { this.busy=false }
-    } catch (_) {
-      this.retryAfter[p.id]=Date.now()+3600000
-      this.record('update_failed')
+    } catch (err) {
+      if (epoch !== this.refreshEpoch || !this.canUpdate(p) ||
+        !this.prefs.profiles.some((v: Profile) => v.id === p.id)) { return }
+      this.retryAfter.set(p.id,Date.now()+3600000)
+      this.busy = true
+      try { await this.markFailure(p,err as Error) }
+      catch (failure) { this.record(this.words.errorKey(failure as Error)) }
+      finally { this.busy = false }
     } finally { this.refreshing=false }
   }
   private record(k: string, arg: string = ''): void {
@@ -354,7 +363,8 @@ export class Store {
     if (!site(raw) || raw.length>16384 || /[\s\u0000-\u001f]/.test(raw)) { throw new FlowError('invalid_url') }
     return raw
   }
-  async store(name: string, address: string, local?: Uint8Array, old?: Profile, demo: boolean = false, extra?: string, downloaded?: Reply): Promise<void> {
+  async store(name: string, address: string, local?: Uint8Array, old?: Profile, demo: boolean = false, extra?: string,
+    downloaded?: Reply, quiet: boolean = false): Promise<void> {
     const url = local ? '' : await this.resolveURL(address)
     const q = request('inspect',this.prefs,old)
     let bytes = local ?? new Uint8Array(0)
@@ -374,6 +384,7 @@ export class Store {
     const profile = new Profile()
     profile.name = (name.trim() || old?.name || info.name || site(url) || this.t('local_name',String(this.prefs.profiles.length+1))).slice(0,120)
     profile.id = util.generateRandomUUID(true)
+    profile.cardId = old ? cardId(old) : profile.id
     profile.url = url
     profile.updated = Date.now()
     profile.nodes = info.nodes ?? 0
@@ -403,12 +414,69 @@ export class Store {
       this.delays = {}
       this.loadSequence++
     }
-    this.inform(old ? (this.connected && next.selected === profile.id ? 'new_profile_reconnect' : 'updated_profile') : 'added')
+    const result = old ? (this.connected && next.selected === profile.id ? 'new_profile_reconnect' : 'updated_profile') : 'added'
+    if (old) { this.retryAfter.delete(old.id) }
+    if (quiet) { this.record(result) } else { this.inform(result) }
   }
-  async refresh(p: Profile): Promise<void> {
-    if (!p.url) { throw new FlowError('url_required') }
-    if (!this.off && this.current?.id === p.id) { throw new FlowError('disconnect_first') }
-    await this.store(p.name,p.url,undefined,p)
+  private async markFailure(p: Profile, err: Error): Promise<void> {
+    // A discarded revision must never put an error on its replacement.
+    const next = copyPrefs(this.prefs)
+    const item = next.profiles.find((v:Profile) => v.id === p.id && v.url === p.url)
+    if (!item) { return }
+    const key = this.words.errorKey(err)
+    const status = err instanceof FlowError ? err.status : 0
+    const cached = err instanceof FlowError && err.cache
+    this.record(key,status > 0 ? String(status) : '')
+    if (item.failureKey === key && item.failureStatus === status && item.failureCached === cached) { return }
+    item.failureKey = key
+    item.failureStatus = status
+    item.failureCached = cached
+    await this.save(next)
+  }
+  showFailure(p: Profile): void {
+    if (!p.failureKey) { return }
+    const status = p.failureStatus > 0 ? String(p.failureStatus) : ''
+    this.say(this.t(p.failureKey,status) + (p.failureCached ? ' ' + this.t('cache_reply') : ''))
+  }
+  async refreshSubscriptions(single?: Profile): Promise<void> {
+    if (!this.ready || this.busy) { return }
+    const list = this.prefs.profiles.filter((p: Profile) => !!p.url && (!single || p.id === single.id))
+    if (list.length === 0) { this.inform('changed'); return }
+    if (!this.off && !this.connected) { this.inform('wait'); return }
+    this.refreshEpoch++
+    const timer = setTimeout(() => { this.refreshProgress = single ? cardId(single) : 'all' },160)
+    try {
+      await this.perform(async () => {
+        let saved = 0
+        let failure = ''
+        let reconnect = false
+        for (const p of list) {
+          const active = this.connected && p.id === this.prefs.selected
+          try {
+            // The running extension already has its own copy. Only replace
+            // the next launch input, leaving the current session untouched.
+            await this.store(p.name,p.url,undefined,p,false,undefined,undefined,true)
+            saved++
+            if (active) { reconnect = true }
+          } catch (err) {
+            if (!failure) { failure = this.words.message(err as Error) }
+            await this.markFailure(p,err as Error)
+          }
+        }
+        if (!saved) { this.say(this.t('kept_profile') + ' ' + failure); return }
+        if (list.length === 1) {
+          this.say(this.t(reconnect ? 'new_profile_reconnect' : 'updated_profile'))
+          return
+        }
+        let result = this.t('updated_count',String(saved),String(list.length))
+        if (saved < list.length) { result += ' · ' + this.t('update_failed') + ' × ' + String(list.length - saved) }
+        if (reconnect) { result += ' · ' + this.t('reconnect') }
+        this.say(result)
+      })
+    } finally {
+      clearTimeout(timer)
+      this.refreshProgress = ''
+    }
   }
   // A resolved stop request can precede destruction of the extension.
   // Confirm release of its local control socket before replacing its input.
@@ -480,6 +548,7 @@ export class Store {
     if (next.selected === p.id) { next.selected = next.profiles[0]?.id ?? '' }
     await this.save(next)
     await this.engine.remove(p.id)
+    this.retryAfter.delete(p.id)
     if (this.off) { await this.preview() }
     this.inform('removed')
   }
@@ -528,7 +597,11 @@ export class Store {
     q.group = group.name
     q.node = name
     q.remote = this.connected
-    const result = await this.engine.call(q,q.remote ? new Uint8Array(0) : await this.engine.read(p.id))
+    this.testing = true
+    let result: Reply
+    try {
+      result = await this.engine.call(q,q.remote ? new Uint8Array(0) : await this.engine.read(p.id))
+    } finally { this.testing = false }
     const tested = result.delays ?? {}
     const d: Record<string,number> = {}
     const previous = this.delays
